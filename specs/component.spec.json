@@ -35,6 +35,11 @@
     {
       "file": "APP_PC_ARCHITECTURE_SPEC.md",
       "path": "../sdkwork-specs/APP_PC_ARCHITECTURE_SPEC.md"
+    },
+    {
+      "file": "CERTIFICATE_SPEC.md",
+      "path": "../sdkwork-specs/CERTIFICATE_SPEC.md",
+      "purpose": "Certificate inventory, wildcard coverage key, issuance, renewal, and TLS serving rules."
     }
   ],
   "contracts": {
