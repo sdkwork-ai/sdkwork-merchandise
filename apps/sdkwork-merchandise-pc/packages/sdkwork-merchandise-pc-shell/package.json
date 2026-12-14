@@ -11,7 +11,9 @@
     }
   },
   "dependencies": {
-    "@sdkwork/merchandise-pc-admin-core": "workspace:*",
+    "@sdkwork/merchandise-pc-admin-core": "workspace:*"
+  },
+  "peerDependencies": {
     "react": "catalog:"
   }
 }
