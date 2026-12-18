@@ -135,7 +135,7 @@ const LIST_CATEGORIES_SQL: &str = concat!(
     " FROM commerce_product_category
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR parent_id = $3)
        AND ($4::TEXT IS NULL OR status = $4)
        AND (NOT $5::BOOLEAN OR parent_id IS NULL)
@@ -146,7 +146,7 @@ const LIST_CATEGORIES_SQL: &str = concat!(
 const COUNT_CATEGORIES_SQL: &str = "SELECT COUNT(*) FROM commerce_product_category
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR parent_id = $3)
        AND ($4::TEXT IS NULL OR status = $4)
        AND (NOT $5::BOOLEAN OR parent_id IS NULL)";
@@ -238,7 +238,7 @@ const LIST_ATTRIBUTES_SQL: &str = concat!(
     " FROM commerce_product_attribute
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR status = $3)
      ORDER BY sort_order ASC, id ASC
      LIMIT $4 OFFSET $5"
@@ -247,7 +247,7 @@ const LIST_ATTRIBUTES_SQL: &str = concat!(
 const COUNT_ATTRIBUTES_SQL: &str = "SELECT COUNT(*) FROM commerce_product_attribute
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR status = $3)";
 
 const INSERT_ATTRIBUTE_SQL: &str = concat!(
@@ -319,7 +319,7 @@ const LIST_ATTRIBUTE_VALUES_SQL: &str = concat!(
      WHERE tenant_id = $1
        AND attribute_id = $2
        AND deleted_at IS NULL
-       AND ($3::BIGINT IS NULL OR organization_id = $3)
+       AND organization_id = $3
        AND ($4::TEXT IS NULL OR status = $4)
      ORDER BY sort_order ASC, id ASC
      LIMIT $5 OFFSET $6"
@@ -329,7 +329,7 @@ const COUNT_ATTRIBUTE_VALUES_SQL: &str = "SELECT COUNT(*) FROM commerce_product_
      WHERE tenant_id = $1
        AND attribute_id = $2
        AND deleted_at IS NULL
-       AND ($3::BIGINT IS NULL OR organization_id = $3)
+       AND organization_id = $3
        AND ($4::TEXT IS NULL OR status = $4)";
 
 const INSERT_DICTIONARY_VALUE_SQL: &str = concat!(
@@ -456,7 +456,7 @@ const LIST_PRICE_LISTS_SQL: &str = concat!(
     " FROM commerce_price_list
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR currency_code = $3)
        AND ($4::TEXT IS NULL OR market_code = $4)
        AND ($5::TEXT IS NULL OR status = $5)
@@ -467,7 +467,7 @@ const LIST_PRICE_LISTS_SQL: &str = concat!(
 const COUNT_PRICE_LISTS_SQL: &str = "SELECT COUNT(*) FROM commerce_price_list
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR currency_code = $3)
        AND ($4::TEXT IS NULL OR market_code = $4)
        AND ($5::TEXT IS NULL OR status = $5)";
@@ -527,7 +527,7 @@ const LIST_PRICE_LIST_ITEMS_SQL: &str = concat!(
      WHERE tenant_id = $1
        AND price_list_id = $2
        AND deleted_at IS NULL
-       AND ($3::BIGINT IS NULL OR organization_id = $3)
+       AND organization_id = $3
        AND ($4::BIGINT IS NULL OR sku_id = $4)
        AND ($5::TEXT IS NULL OR status = $5)
      ORDER BY sku_id ASC, min_quantity ASC, id ASC
@@ -538,7 +538,7 @@ const COUNT_PRICE_LIST_ITEMS_SQL: &str = "SELECT COUNT(*) FROM commerce_price_li
      WHERE tenant_id = $1
        AND price_list_id = $2
        AND deleted_at IS NULL
-       AND ($3::BIGINT IS NULL OR organization_id = $3)
+       AND organization_id = $3
        AND ($4::BIGINT IS NULL OR sku_id = $4)
        AND ($5::TEXT IS NULL OR status = $5)";
 
@@ -617,7 +617,7 @@ const LIST_BRANDS_SQL: &str = concat!(
     " FROM commerce_product_brand
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR status = $3)
      ORDER BY sort_order ASC, id ASC
      LIMIT $4 OFFSET $5"
@@ -626,7 +626,7 @@ const LIST_BRANDS_SQL: &str = concat!(
 const COUNT_BRANDS_SQL: &str = "SELECT COUNT(*) FROM commerce_product_brand
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR status = $3)";
 
 const RETRIEVE_BRAND_SQL: &str = concat!(
@@ -686,7 +686,7 @@ const LIST_CATEGORY_ATTRIBUTES_SQL: &str = concat!(
     " FROM commerce_product_category_attribute
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR category_id = $3)
        AND ($4::BIGINT IS NULL OR attribute_id = $4)
        AND ($5::TEXT IS NULL OR status = $5)
@@ -698,7 +698,7 @@ const COUNT_CATEGORY_ATTRIBUTES_SQL: &str =
     "SELECT COUNT(*) FROM commerce_product_category_attribute
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR category_id = $3)
        AND ($4::BIGINT IS NULL OR attribute_id = $4)
        AND ($5::TEXT IS NULL OR status = $5)";
@@ -804,7 +804,7 @@ const LIST_SPUS_DEFAULT_SQL: &str = concat!(
      FROM commerce_product_spu
      WHERE commerce_product_spu.tenant_id = $1
        AND commerce_product_spu.deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR commerce_product_spu.organization_id = $2)
+       AND commerce_product_spu.organization_id = $2
 ",
     spu_search_filter!("$3"),
     "       AND ($4::BIGINT IS NULL OR commerce_product_spu.category_id = $4)
@@ -826,7 +826,7 @@ const LIST_SPUS_PRICE_ASC_SQL: &str = concat!(
       AND sku.sales_status = 'active'
      WHERE commerce_product_spu.tenant_id = $1
        AND commerce_product_spu.deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR commerce_product_spu.organization_id = $2)
+       AND commerce_product_spu.organization_id = $2
 ",
     spu_search_filter!("$3"),
     "       AND ($4::BIGINT IS NULL OR commerce_product_spu.category_id = $4)
@@ -849,7 +849,7 @@ const LIST_SPUS_PRICE_DESC_SQL: &str = concat!(
       AND sku.sales_status = 'active'
      WHERE commerce_product_spu.tenant_id = $1
        AND commerce_product_spu.deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR commerce_product_spu.organization_id = $2)
+       AND commerce_product_spu.organization_id = $2
 ",
     spu_search_filter!("$3"),
     "       AND ($4::BIGINT IS NULL OR commerce_product_spu.category_id = $4)
@@ -865,7 +865,7 @@ const COUNT_SPUS_SQL: &str = concat!(
     "SELECT COUNT(*) FROM commerce_product_spu
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
 ",
     spu_search_filter!("$3"),
     "       AND ($4::BIGINT IS NULL OR category_id = $4)
@@ -979,7 +979,7 @@ const LIST_SKUS_SQL: &str = concat!(
     " FROM commerce_product_sku
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR spu_id = $3)
        AND ($4::TEXT IS NULL OR status = $4)
        AND ($5::BIGINT IS NULL OR EXISTS (
@@ -995,7 +995,7 @@ const LIST_SKUS_SQL: &str = concat!(
 const COUNT_SKUS_SQL: &str = "SELECT COUNT(*) FROM commerce_product_sku
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::BIGINT IS NULL OR spu_id = $3)
        AND ($4::TEXT IS NULL OR status = $4)
        AND ($5::BIGINT IS NULL OR EXISTS (
@@ -1186,7 +1186,7 @@ const LIST_MEDIA_SQL: &str = concat!(
     " FROM commerce_product_media
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR owner_type = $3)
        AND ($4::BIGINT IS NULL OR owner_id = $4)
        AND ($5::TEXT IS NULL OR media_role = $5)
@@ -1198,7 +1198,7 @@ const LIST_MEDIA_SQL: &str = concat!(
 const COUNT_MEDIA_SQL: &str = "SELECT COUNT(*) FROM commerce_product_media
      WHERE tenant_id = $1
        AND deleted_at IS NULL
-       AND ($2::BIGINT IS NULL OR organization_id = $2)
+       AND organization_id = $2
        AND ($3::TEXT IS NULL OR owner_type = $3)
        AND ($4::BIGINT IS NULL OR owner_id = $4)
        AND ($5::TEXT IS NULL OR media_role = $5)
