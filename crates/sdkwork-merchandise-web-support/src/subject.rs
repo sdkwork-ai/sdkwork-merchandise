@@ -24,12 +24,17 @@ pub(crate) fn app_runtime_subject_from_iam(
 ) -> Result<WebRuntimeSubject, String> {
     let tenant_id = required_context_text(&context.tenant_id, "tenant_id")?;
     let user_id = required_context_text(&context.user_id, "user_id")?;
+    // IAM principals carry the string-plane organization subject
+    // (`iamorg-<uuid>`), while the merchandise catalog keys its numeric
+    // organization scope columns by the canonical projected id. Project once at
+    // the web boundary so every downstream command receives a decimal scope id.
     let organization_id = context
         .organization_id
         .as_deref()
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(str::to_owned);
+        .and_then(|value| sdkwork_utils_rust::organization_scope_id(Some(value)))
+        .map(|value| value.to_string());
 
     Ok(WebRuntimeSubject {
         tenant_id,
