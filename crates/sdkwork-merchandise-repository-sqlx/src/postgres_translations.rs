@@ -49,7 +49,7 @@ macro_rules! upsert_translation_statement {
             $parent_column,
             ", locale, field_name, value)
      VALUES ($1, $2, $3, $4, $5, $6, $7)
-     ON CONFLICT (",
+     ON CONFLICT (tenant_id, organization_id, ",
             $parent_column,
             ", locale, field_name)
      DO UPDATE SET value = EXCLUDED.value, version = version + 1, updated_at = NOW()"
@@ -142,9 +142,9 @@ macro_rules! load_overrides_statement {
             $parent_column,
             " AS parent_id, field_name, value FROM ",
             $table,
-            " WHERE tenant_id = $1 AND locale = $2 AND ",
+            " WHERE tenant_id = $1 AND organization_id = $2 AND locale = $3 AND ",
             $parent_column,
-            " = ANY($3)"
+            " = ANY($4)"
         );
     };
 }
@@ -185,11 +185,13 @@ pub(crate) async fn load_locale_overrides(
     pool: &PgPool,
     statement: &'static str,
     tenant_id: i64,
+    organization_id: i64,
     locale: &str,
     parent_ids: &[i64],
 ) -> Result<HashMap<i64, Vec<LocaleOverride>>, CommerceServiceError> {
     let rows = sqlx::query(statement)
         .bind(tenant_id)
+        .bind(organization_id)
         .bind(locale)
         .bind(parent_ids)
         .fetch_all(pool)

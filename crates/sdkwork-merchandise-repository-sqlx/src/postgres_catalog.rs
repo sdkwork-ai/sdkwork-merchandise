@@ -155,7 +155,7 @@ const RETRIEVE_CATEGORY_SQL: &str = concat!(
     "SELECT ",
     category_columns!(),
     " FROM commerce_product_category
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const INSERT_CATEGORY_SQL: &str = concat!(
@@ -169,7 +169,7 @@ const INSERT_CATEGORY_SQL: &str = concat!(
 
 const LOCK_CATEGORY_SQL: &str =
     "SELECT parent_id, back_parent_id, path, depth FROM commerce_product_category
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE";
 
 // Advances the affected parent's `version` but carries no guard: this statement's target is never
@@ -178,11 +178,11 @@ const LOCK_CATEGORY_SQL: &str =
 const REFRESH_CATEGORY_LEAF_SQL: &str = "UPDATE commerce_product_category
      SET is_leaf = NOT EXISTS (
              SELECT 1 FROM commerce_product_category child
-             WHERE child.tenant_id = $1 AND child.parent_id = $2 AND child.deleted_at IS NULL
+             WHERE child.tenant_id = $1 AND child.organization_id = $3 AND child.parent_id = $2 AND child.deleted_at IS NULL
          ),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2";
+     WHERE tenant_id = $1 AND organization_id = $3 AND id = $2";
 
 // Same shape as the leaf refresh: it rewrites a whole subtree, so every row whose `path` moved has
 // to look different to a caller that read it before the move. No guard, because none of these rows
@@ -193,6 +193,7 @@ const MOVE_CATEGORY_SUBTREE_SQL: &str = "UPDATE commerce_product_category
          version = version + 1,
          updated_at = NOW()
      WHERE tenant_id = $4
+       AND organization_id = $6
        AND deleted_at IS NULL
        AND left(path, $2 - 1) = $5";
 
@@ -204,7 +205,7 @@ const MOVE_CATEGORY_SUBTREE_SQL: &str = "UPDATE commerce_product_category
 // version the caller read one line earlier.
 const REPOINT_CATEGORY_PARENT_SQL: &str = "UPDATE commerce_product_category
      SET parent_id = $1, updated_at = NOW()
-     WHERE tenant_id = $2 AND id = $3";
+     WHERE tenant_id = $2 AND id = $3 AND organization_id = $4";
 
 // `back_parent_id` follows the lock-decide-write shape of the other nullable columns: the update
 // function reads the stored row inside the transaction and binds the decided value, so a stated
@@ -217,20 +218,20 @@ const UPDATE_CATEGORY_SQL: &str = concat!(
          status = COALESCE($4::TEXT, status),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $5 AND id = $6 AND deleted_at IS NULL AND version = $7
+     WHERE tenant_id = $5 AND id = $6 AND organization_id = $8 AND deleted_at IS NULL AND version = $7
      RETURNING ",
     category_columns!()
 );
 
 const COUNT_LIVE_CHILDREN_SQL: &str = "SELECT COUNT(*) FROM commerce_product_category
-     WHERE tenant_id = $1 AND parent_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND parent_id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const COUNT_LIVE_CATEGORY_PRODUCTS_SQL: &str = "SELECT COUNT(*) FROM commerce_product_spu
-     WHERE tenant_id = $1 AND category_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND category_id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const SOFT_DELETE_CATEGORY_SQL: &str = "UPDATE commerce_product_category
-     SET deleted_at = NOW(), status = 'inactive', deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), status = 'inactive', deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 const LIST_ATTRIBUTES_SQL: &str = concat!(
     "SELECT ",
@@ -271,7 +272,7 @@ const UPDATE_ATTRIBUTE_SQL: &str = concat!(
          status = $4,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $5 AND id = $6 AND deleted_at IS NULL AND version = $7
+     WHERE tenant_id = $5 AND id = $6 AND organization_id = $8 AND deleted_at IS NULL AND version = $7
      RETURNING ",
     attribute_columns!()
 );
@@ -280,14 +281,14 @@ const RETRIEVE_ATTRIBUTE_SQL: &str = concat!(
     "SELECT ",
     attribute_columns!(),
     " FROM commerce_product_attribute
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const LOCK_ATTRIBUTE_SQL: &str = concat!(
     "SELECT ",
     attribute_columns!(),
     " FROM commerce_product_attribute
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
@@ -295,7 +296,7 @@ const INSERT_ATTRIBUTE_VALUE_SQL: &str = "INSERT INTO commerce_product_attribute
          (id, tenant_id, organization_id, attribute_id, value_code, display_value, sort_order,
           status)
      VALUES ($1, $2, $3, $4, $5, $5, $6, 'active')
-     ON CONFLICT (tenant_id, attribute_id, value_code) WHERE deleted_at IS NULL
+     ON CONFLICT (tenant_id, organization_id, attribute_id, value_code) WHERE deleted_at IS NULL
      DO NOTHING";
 
 // ------------------------------------------------------------------ attribute value dictionary
@@ -353,7 +354,7 @@ const UPDATE_ATTRIBUTE_VALUE_SQL: &str = concat!(
          status = $5,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $6 AND id = $7 AND deleted_at IS NULL AND version = $8
+     WHERE tenant_id = $6 AND id = $7 AND organization_id = $9 AND deleted_at IS NULL AND version = $8
      RETURNING ",
     attribute_value_columns!()
 );
@@ -362,20 +363,22 @@ const LOCK_ATTRIBUTE_VALUE_SQL: &str = concat!(
     "SELECT ",
     attribute_value_columns!(),
     " FROM commerce_product_attribute_value
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
 const SOFT_DELETE_ATTRIBUTE_VALUE_SQL: &str = "UPDATE commerce_product_attribute_value
-     SET deleted_at = NOW(), status = 'inactive', deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), status = 'inactive', deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 /// A dictionary value a live SKU variant still sits on cannot be retired: the variant would keep
 /// selling in a colour the dictionary no longer declares.
 const VALUE_ON_LIVE_SKU_AXIS_SQL: &str = "SELECT EXISTS (
      SELECT 1 FROM commerce_product_sku_attribute sa
      JOIN commerce_product_sku sku ON sku.id = sa.sku_id
+       AND sku.tenant_id = sa.tenant_id AND sku.organization_id = sa.organization_id
      WHERE sa.tenant_id = $1
+       AND sa.organization_id = $3
        AND sa.attribute_value_id = $2
        AND sa.deleted_at IS NULL
        AND sku.deleted_at IS NULL)";
@@ -392,8 +395,11 @@ const LIST_SPU_ATTRIBUTES_SQL: &str = "SELECT pa.attribute_id, a.attribute_no,
             av.display_value, pa.raw_value, pa.sort_order
      FROM commerce_product_spu_attribute pa
      JOIN commerce_product_attribute a ON a.id = pa.attribute_id
+       AND a.tenant_id = pa.tenant_id AND a.organization_id = pa.organization_id
      LEFT JOIN commerce_product_attribute_value av ON av.id = pa.attribute_value_id
+       AND av.tenant_id = pa.tenant_id AND av.organization_id = pa.organization_id
      WHERE pa.tenant_id = $1
+       AND pa.organization_id = $3
        AND pa.spu_id = $2
        AND pa.deleted_at IS NULL
        AND a.deleted_at IS NULL
@@ -406,35 +412,39 @@ const LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL: &str = "SELECT pa.spu_id, pa.attribute_i
             pa.attribute_value_id, av.display_value, pa.raw_value, pa.sort_order
      FROM commerce_product_spu_attribute pa
      JOIN commerce_product_attribute a ON a.id = pa.attribute_id
+       AND a.tenant_id = pa.tenant_id AND a.organization_id = pa.organization_id
      LEFT JOIN commerce_product_attribute_value av ON av.id = pa.attribute_value_id
+       AND av.tenant_id = pa.tenant_id AND av.organization_id = pa.organization_id
      WHERE pa.tenant_id = $1
+       AND pa.organization_id = $3
        AND pa.spu_id = ANY($2)
        AND pa.deleted_at IS NULL
        AND a.deleted_at IS NULL
      ORDER BY pa.spu_id ASC, pa.sort_order ASC, pa.attribute_id ASC";
 
 const SPU_EXISTS_SQL: &str = "SELECT id, organization_id, category_id FROM commerce_product_spu
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE";
 
 const CATEGORY_BINDING_ROLE_SQL: &str =
     "SELECT attribute_role FROM commerce_product_category_attribute
      WHERE tenant_id = $1
+       AND organization_id = $4
        AND category_id = $2
        AND attribute_id = $3
        AND status = 'active'
        AND deleted_at IS NULL";
 
 const ATTRIBUTE_TYPE_SQL: &str = "SELECT value_type FROM commerce_product_attribute
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND status = 'active'";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL AND status = 'active'";
 
 const DICTIONARY_VALUE_ON_ATTRIBUTE_SQL: &str = "SELECT id FROM commerce_product_attribute_value
-     WHERE tenant_id = $1 AND id = $2 AND attribute_id = $3
+     WHERE tenant_id = $1 AND id = $2 AND attribute_id = $3 AND organization_id = $4
        AND deleted_at IS NULL AND status = 'active'";
 
 const SOFT_DELETE_SPU_ATTRIBUTES_SQL: &str = "UPDATE commerce_product_spu_attribute
      SET deleted_at = NOW(), updated_at = NOW()
-     WHERE tenant_id = $1 AND spu_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND spu_id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const INSERT_SPU_ATTRIBUTE_SQL: &str = "INSERT INTO commerce_product_spu_attribute
          (id, tenant_id, organization_id, spu_id, attribute_id, attribute_value_id, raw_value,
@@ -447,7 +457,7 @@ const INSERT_SPU_ATTRIBUTE_SQL: &str = "INSERT INTO commerce_product_spu_attribu
 // `UPDATE_SPU_SQL`.
 const GUARD_SPU_VERSION_SQL: &str = "UPDATE commerce_product_spu
      SET updated_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $5 AND deleted_at IS NULL AND version = $3
      RETURNING version";
 
 const LIST_PRICE_LISTS_SQL: &str = concat!(
@@ -488,7 +498,7 @@ const RETRIEVE_PRICE_LIST_SQL: &str = concat!(
     "SELECT ",
     price_list_columns!(),
     " FROM commerce_price_list
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const UPDATE_PRICE_LIST_SQL: &str = concat!(
@@ -500,7 +510,7 @@ const UPDATE_PRICE_LIST_SQL: &str = concat!(
          ends_at = COALESCE($5::TIMESTAMPTZ, ends_at),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $6 AND id = $7 AND deleted_at IS NULL AND version = $8
+     WHERE tenant_id = $6 AND id = $7 AND organization_id = $9 AND deleted_at IS NULL AND version = $8
      RETURNING ",
     price_list_columns!()
 );
@@ -551,11 +561,11 @@ const COUNT_PRICE_LIST_ITEMS_SQL: &str = "SELECT COUNT(*) FROM commerce_price_li
 const PRICE_LIST_CURRENCY_SQL: &str = "SELECT l.currency_code, c.minor_unit_exponent AS price_scale
      FROM commerce_price_list l
      JOIN commerce_currency c ON c.code = l.currency_code AND c.deleted_at IS NULL
-     WHERE l.tenant_id = $1 AND l.id = $2 AND l.deleted_at IS NULL
+     WHERE l.tenant_id = $1 AND l.id = $2 AND l.organization_id = $3 AND l.deleted_at IS NULL
      FOR UPDATE OF l";
 
 const SKU_EXISTS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM commerce_product_sku
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
 const INSERT_PRICE_LIST_ITEM_SQL: &str = concat!(
     "INSERT INTO commerce_price_list_item
@@ -576,7 +586,7 @@ const UPDATE_PRICE_LIST_ITEM_SQL: &str = concat!(
          status = $3,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $4 AND id = $5 AND deleted_at IS NULL AND version = $6
+     WHERE tenant_id = $4 AND id = $5 AND organization_id = $7 AND deleted_at IS NULL AND version = $6
      RETURNING ",
     price_list_item_columns!()
 );
@@ -585,16 +595,16 @@ const LOCK_PRICE_LIST_ITEM_SQL: &str = concat!(
     "SELECT ",
     price_list_item_columns!(),
     " FROM commerce_price_list_item
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
 const SOFT_DELETE_PRICE_LIST_ITEM_SQL: &str = "UPDATE commerce_price_list_item
-     SET deleted_at = NOW(), status = 'inactive', deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), status = 'inactive', deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 const PROBE_PRICE_LIST_ITEM_VERSION_SQL: &str = "SELECT version FROM commerce_price_list_item
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 // ------------------------------------------------------- brands
 //
@@ -633,7 +643,7 @@ const RETRIEVE_BRAND_SQL: &str = concat!(
     "SELECT ",
     brand_columns!(),
     " FROM commerce_product_brand
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const INSERT_BRAND_SQL: &str = concat!(
@@ -653,7 +663,7 @@ const UPDATE_BRAND_SQL: &str = concat!(
          updated_by = $5,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $6 AND id = $7 AND deleted_at IS NULL AND version = $8
+     WHERE tenant_id = $6 AND id = $7 AND organization_id = $9 AND deleted_at IS NULL AND version = $8
      RETURNING ",
     brand_columns!()
 );
@@ -662,16 +672,16 @@ const LOCK_BRAND_SQL: &str = concat!(
     "SELECT ",
     brand_columns!(),
     " FROM commerce_product_brand
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
 const SOFT_DELETE_BRAND_SQL: &str = "UPDATE commerce_product_brand
-     SET deleted_at = NOW(), status = 'inactive', deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), status = 'inactive', deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 const PROBE_BRAND_VERSION_SQL: &str = "SELECT version FROM commerce_product_brand
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 // ------------------------------------------------------- category attribute bindings
 //
@@ -723,14 +733,14 @@ const UPDATE_CATEGORY_ATTRIBUTE_SQL: &str = concat!(
          status = COALESCE($7, status),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $8 AND id = $9 AND deleted_at IS NULL AND version = $10
+     WHERE tenant_id = $8 AND id = $9 AND organization_id = $11 AND deleted_at IS NULL AND version = $10
      RETURNING ",
     category_attribute_columns!()
 );
 
 const SOFT_DELETE_CATEGORY_ATTRIBUTE_SQL: &str = "UPDATE commerce_product_category_attribute
-     SET deleted_at = NOW(), deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 macro_rules! spu_list_select {
     () => {
@@ -746,19 +756,23 @@ macro_rules! spu_list_select {
          (SELECT MIN(sku.sale_price_minor) FROM commerce_product_sku sku \
             WHERE sku.spu_id = commerce_product_spu.id \
               AND sku.tenant_id = commerce_product_spu.tenant_id \
+              AND sku.organization_id = commerce_product_spu.organization_id \
               AND sku.deleted_at IS NULL AND sku.sales_status = 'active') AS min_sale_price_minor, \
          (SELECT MAX(sku.sale_price_minor) FROM commerce_product_sku sku \
             WHERE sku.spu_id = commerce_product_spu.id \
               AND sku.tenant_id = commerce_product_spu.tenant_id \
+              AND sku.organization_id = commerce_product_spu.organization_id \
               AND sku.deleted_at IS NULL AND sku.sales_status = 'active') AS max_sale_price_minor, \
          (SELECT sku.currency_code FROM commerce_product_sku sku \
             WHERE sku.spu_id = commerce_product_spu.id \
               AND sku.tenant_id = commerce_product_spu.tenant_id \
+              AND sku.organization_id = commerce_product_spu.organization_id \
               AND sku.deleted_at IS NULL AND sku.sales_status = 'active' \
             ORDER BY sku.sale_price_minor ASC NULLS LAST, sku.id ASC LIMIT 1) AS min_currency_code, \
          (SELECT sku.price_scale FROM commerce_product_sku sku \
             WHERE sku.spu_id = commerce_product_spu.id \
               AND sku.tenant_id = commerce_product_spu.tenant_id \
+              AND sku.organization_id = commerce_product_spu.organization_id \
               AND sku.deleted_at IS NULL AND sku.sales_status = 'active' \
             ORDER BY sku.sale_price_minor ASC NULLS LAST, sku.id ASC LIMIT 1) AS min_price_scale, \
          (SELECT COALESCE(m.resource_snapshot->>'url', m.resource_snapshot->>'downloadUrl', \
@@ -766,11 +780,13 @@ macro_rules! spu_list_select {
             FROM commerce_product_media m \
             WHERE m.owner_type = 'spu' AND m.owner_id = commerce_product_spu.id \
               AND m.tenant_id = commerce_product_spu.tenant_id \
+              AND m.organization_id = commerce_product_spu.organization_id \
               AND m.deleted_at IS NULL AND m.status = 'active' AND m.media_role = 'main_image' \
             ORDER BY m.sort_order ASC, m.id ASC LIMIT 1) AS primary_image_url, \
          (SELECT b.name FROM commerce_product_brand b \
             WHERE b.id = commerce_product_spu.brand_id \
               AND b.tenant_id = commerce_product_spu.tenant_id \
+              AND b.organization_id = commerce_product_spu.organization_id \
               AND b.deleted_at IS NULL AND b.status = 'active' LIMIT 1) AS brand_name"
     };
 }
@@ -822,6 +838,7 @@ const LIST_SPUS_PRICE_ASC_SQL: &str = concat!(
      LEFT JOIN commerce_product_sku sku
        ON sku.spu_id = commerce_product_spu.id
       AND sku.tenant_id = commerce_product_spu.tenant_id
+      AND sku.organization_id = commerce_product_spu.organization_id
       AND sku.deleted_at IS NULL
       AND sku.sales_status = 'active'
      WHERE commerce_product_spu.tenant_id = $1
@@ -845,6 +862,7 @@ const LIST_SPUS_PRICE_DESC_SQL: &str = concat!(
      LEFT JOIN commerce_product_sku sku
        ON sku.spu_id = commerce_product_spu.id
       AND sku.tenant_id = commerce_product_spu.tenant_id
+      AND sku.organization_id = commerce_product_spu.organization_id
       AND sku.deleted_at IS NULL
       AND sku.sales_status = 'active'
      WHERE commerce_product_spu.tenant_id = $1
@@ -878,7 +896,7 @@ const RETRIEVE_SPU_SQL: &str = concat!(
     "SELECT ",
     spu_columns!(),
     " FROM commerce_product_spu
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const INSERT_SPU_SQL: &str = concat!(
@@ -930,15 +948,15 @@ const UPDATE_SPU_SQL: &str = concat!(
          updated_by = $16,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $13 AND id = $14 AND deleted_at IS NULL AND version = $15
+     WHERE tenant_id = $13 AND id = $14 AND organization_id = $17 AND deleted_at IS NULL AND version = $15
      RETURNING ",
     spu_columns!()
 );
 
 const SOFT_DELETE_SPU_SQL: &str = "UPDATE commerce_product_spu
      SET deleted_at = NOW(), status = 'inactive', sales_status = 'inactive',
-         deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+         deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 // The cascade that retires a product's SKUs. No guard — the caller's precondition names the
 // product, not these SKUs — but the advance is required all the same: a caller holding a copy of one
@@ -947,10 +965,10 @@ const SOFT_DELETE_SPU_SQL: &str = "UPDATE commerce_product_spu
 const SOFT_DELETE_SPU_SKUS_SQL: &str = "UPDATE commerce_product_sku
      SET deleted_at = NOW(), status = 'inactive', sales_status = 'inactive',
          deleted_by = $3, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND spu_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND spu_id = $2 AND organization_id = $4 AND deleted_at IS NULL";
 
 const COUNT_LIVE_SPU_SKUS_SQL: &str = "SELECT COUNT(*) FROM commerce_product_sku
-     WHERE tenant_id = $1 AND spu_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND spu_id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const PUBLISH_SPU_SQL: &str = concat!(
     "UPDATE commerce_product_spu
@@ -959,7 +977,7 @@ const PUBLISH_SPU_SQL: &str = concat!(
          published_at = COALESCE(published_at, NOW()),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3
      RETURNING ",
     spu_columns!()
 );
@@ -968,7 +986,7 @@ const ARCHIVE_SPU_SQL: &str = concat!(
     "UPDATE commerce_product_spu
      SET status = 'archived', sales_status = 'inactive',
          version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3
      RETURNING ",
     spu_columns!()
 );
@@ -985,6 +1003,7 @@ const LIST_SKUS_SQL: &str = concat!(
        AND ($5::BIGINT IS NULL OR EXISTS (
              SELECT 1 FROM commerce_product_sku_attribute sa
               WHERE sa.tenant_id = commerce_product_sku.tenant_id
+                AND sa.organization_id = commerce_product_sku.organization_id
                 AND sa.sku_id = commerce_product_sku.id
                 AND sa.attribute_value_id = $5
                 AND sa.deleted_at IS NULL))
@@ -1001,6 +1020,7 @@ const COUNT_SKUS_SQL: &str = "SELECT COUNT(*) FROM commerce_product_sku
        AND ($5::BIGINT IS NULL OR EXISTS (
              SELECT 1 FROM commerce_product_sku_attribute sa
               WHERE sa.tenant_id = commerce_product_sku.tenant_id
+                AND sa.organization_id = commerce_product_sku.organization_id
                 AND sa.sku_id = commerce_product_sku.id
                 AND sa.attribute_value_id = $5
                 AND sa.deleted_at IS NULL))";
@@ -1009,7 +1029,7 @@ const RETRIEVE_SKU_SQL: &str = concat!(
     "SELECT ",
     sku_columns!(),
     " FROM commerce_product_sku
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL"
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL"
 );
 
 const INSERT_SKU_SQL: &str = concat!(
@@ -1034,7 +1054,7 @@ const LOCK_SKU_SQL: &str = "SELECT currency_code, price_scale, sale_price_minor,
             cost_price_minor, barcode, weight_gram, inventory_tracking, inventory_policy,
             spu_id, sku_no, organization_id
      FROM commerce_product_sku
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE";
 
 // `cost_price_minor`, `barcode`, and `weight_gram` are bound with the values the caller-side merge
@@ -1069,15 +1089,15 @@ const UPDATE_SKU_SQL: &str = concat!(
          updated_by = $20,
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $21 AND id = $22 AND deleted_at IS NULL AND version = $23
+     WHERE tenant_id = $21 AND id = $22 AND organization_id = $24 AND deleted_at IS NULL AND version = $23
      RETURNING ",
     sku_columns!()
 );
 
 const SOFT_DELETE_SKU_SQL: &str = "UPDATE commerce_product_sku
      SET deleted_at = NOW(), status = 'inactive', sales_status = 'inactive',
-         deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+         deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 const SELECT_CURRENCY_SQL: &str = "SELECT minor_unit_exponent, rounding_mode FROM commerce_currency
      WHERE code = $1 AND status = 'active'";
@@ -1104,7 +1124,9 @@ const RESOLVE_AXIS_VALUES_SQL: &str =
             av.sort_order, a.attribute_no
      FROM commerce_product_attribute_value av
      JOIN commerce_product_attribute a ON a.id = av.attribute_id
+       AND a.tenant_id = av.tenant_id AND a.organization_id = av.organization_id
      WHERE av.tenant_id = $1
+       AND av.organization_id = $3
        AND av.id = ANY($2)
        AND av.deleted_at IS NULL
        AND a.deleted_at IS NULL
@@ -1113,11 +1135,12 @@ const RESOLVE_AXIS_VALUES_SQL: &str =
 
 /// Reads the SPU that owns a SKU. Its `category_id` decides which sales axes are legitimate.
 const SPU_CATEGORY_SQL: &str = "SELECT category_id FROM commerce_product_spu
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const CATEGORY_ACTIVE_SALES_AXES_SQL: &str =
     "SELECT attribute_id FROM commerce_product_category_attribute
      WHERE tenant_id = $1
+       AND organization_id = $3
        AND category_id = $2
        AND attribute_role = 'sales'
        AND status = 'active'
@@ -1134,14 +1157,14 @@ const INSERT_SKU_AXIS_SQL: &str = "INSERT INTO commerce_product_sku_attribute
 /// about what the SKU used to be.
 const SOFT_DELETE_SKU_AXES_SQL: &str = "UPDATE commerce_product_sku_attribute
      SET deleted_at = NOW(), updated_at = NOW()
-     WHERE tenant_id = $1 AND sku_id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND sku_id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 // No advance, for the same reason `REPOINT_CATEGORY_PARENT_SQL` has none: it writes one column of
 // the row that `UPDATE_SKU_SQL` is about to rewrite under the caller's precondition, in the same
 // transaction, and that second statement owns the row's advance.
 const UPDATE_SKU_VARIANT_SIGNATURE_SQL: &str = "UPDATE commerce_product_sku
      SET variant_signature = $1, updated_at = NOW()
-     WHERE tenant_id = $2 AND id = $3";
+     WHERE tenant_id = $2 AND id = $3 AND organization_id = $4";
 
 /// Whether another live SKU of the same product already carries this signature.
 ///
@@ -1149,6 +1172,7 @@ const UPDATE_SKU_VARIANT_SIGNATURE_SQL: &str = "UPDATE commerce_product_sku
 /// own id on update, where the SKU being edited obviously still holds its previous signature.
 const VARIANT_TAKEN_SQL: &str = "SELECT EXISTS (SELECT 1 FROM commerce_product_sku
      WHERE tenant_id = $1
+       AND organization_id = $5
        AND spu_id = $2
        AND variant_signature = $3
        AND deleted_at IS NULL
@@ -1163,8 +1187,11 @@ const LIST_SKU_AXES_SQL: &str =
             a.attribute_no, av.value_code, av.display_value
      FROM commerce_product_sku_attribute sa
      JOIN commerce_product_attribute a ON a.id = sa.attribute_id
+       AND a.tenant_id = sa.tenant_id AND a.organization_id = sa.organization_id
      JOIN commerce_product_attribute_value av ON av.id = sa.attribute_value_id
+       AND av.tenant_id = sa.tenant_id AND av.organization_id = sa.organization_id
      WHERE sa.tenant_id = $1
+       AND sa.organization_id = $3
        AND sa.sku_id = ANY($2)
        AND sa.deleted_at IS NULL
      ORDER BY sa.sku_id ASC, a.attribute_no ASC, sa.attribute_id ASC";
@@ -1205,18 +1232,21 @@ const COUNT_MEDIA_SQL: &str = "SELECT COUNT(*) FROM commerce_product_media
        AND ($6::TEXT IS NULL OR status = $6)";
 
 const OWNER_SPU_EXISTS_SQL: &str =
-    "SELECT EXISTS (SELECT 1 FROM commerce_product_spu WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+    "SELECT EXISTS (SELECT 1 FROM commerce_product_spu WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
 const OWNER_SKU_EXISTS_SQL: &str =
-    "SELECT EXISTS (SELECT 1 FROM commerce_product_sku WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+    "SELECT EXISTS (SELECT 1 FROM commerce_product_sku WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
-const OWNER_BRAND_EXISTS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM commerce_product_brand WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+const OWNER_BRAND_EXISTS_SQL: &str = "SELECT EXISTS (SELECT 1 FROM commerce_product_brand WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
 const OWNER_CATEGORY_EXISTS_SQL: &str =
-    "SELECT EXISTS (SELECT 1 FROM commerce_product_category WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+    "SELECT EXISTS (SELECT 1 FROM commerce_product_category WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
 const OWNER_ATTRIBUTE_VALUE_EXISTS_SQL: &str =
-    "SELECT EXISTS (SELECT 1 FROM commerce_product_attribute_value WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL)";
+    "SELECT EXISTS (SELECT 1 FROM commerce_product_attribute_value WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
+
+const ATTRIBUTE_EXISTS_SQL: &str =
+    "SELECT EXISTS (SELECT 1 FROM commerce_product_attribute WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL)";
 
 /// Reads the stored owner kind of one attachment.
 ///
@@ -1225,7 +1255,7 @@ const OWNER_ATTRIBUTE_VALUE_EXISTS_SQL: &str =
 /// transaction that locks the row is what lets the rule be re-checked against the row actually being
 /// written instead of against one the caller guessed at.
 const LOCK_MEDIA_SQL: &str = "SELECT owner_type FROM commerce_product_media
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE";
 
 const INSERT_MEDIA_SQL: &str = concat!(
@@ -1247,14 +1277,14 @@ const UPDATE_MEDIA_SQL: &str = concat!(
          status = COALESCE($6::TEXT, status),
          version = version + 1,
          updated_at = NOW()
-     WHERE tenant_id = $7 AND id = $8 AND deleted_at IS NULL AND version = $9
+     WHERE tenant_id = $7 AND id = $8 AND organization_id = $10 AND deleted_at IS NULL AND version = $9
      RETURNING ",
     media_columns!()
 );
 
 const SOFT_DELETE_MEDIA_SQL: &str = "UPDATE commerce_product_media
-     SET deleted_at = NOW(), status = 'inactive', deleted_by = $4, version = version + 1, updated_at = NOW()
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL AND version = $3";
+     SET deleted_at = NOW(), status = 'inactive', deleted_by = $5, version = version + 1, updated_at = NOW()
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $4 AND deleted_at IS NULL AND version = $3";
 
 // ------------------------------------------------------- guarded-miss probes
 //
@@ -1269,40 +1299,40 @@ const SOFT_DELETE_MEDIA_SQL: &str = "UPDATE commerce_product_media
 // `404` says. Neither answer can be manufactured by a race.
 
 const PROBE_CATEGORY_VERSION_SQL: &str = "SELECT version FROM commerce_product_category
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const PROBE_ATTRIBUTE_VALUE_VERSION_SQL: &str =
     "SELECT version FROM commerce_product_attribute_value
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const LOCK_PRICE_LIST_SQL: &str = concat!(
     "SELECT ",
     price_list_columns!(),
     " FROM commerce_price_list
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
 const PROBE_CATEGORY_ATTRIBUTE_VERSION_SQL: &str =
     "SELECT version FROM commerce_product_category_attribute
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const PROBE_SPU_VERSION_SQL: &str = "SELECT version FROM commerce_product_spu
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const LOCK_SPU_SQL: &str = concat!(
     "SELECT ",
     spu_columns!(),
     " FROM commerce_product_spu
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL
      FOR UPDATE"
 );
 
 const PROBE_SKU_VERSION_SQL: &str = "SELECT version FROM commerce_product_sku
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 const PROBE_MEDIA_VERSION_SQL: &str = "SELECT version FROM commerce_product_media
-     WHERE tenant_id = $1 AND id = $2 AND deleted_at IS NULL";
+     WHERE tenant_id = $1 AND id = $2 AND organization_id = $3 AND deleted_at IS NULL";
 
 /// Selects the compiled statement that orders SPUs by the requested sort key.
 ///
@@ -1392,12 +1422,11 @@ impl PostgresCommerceCatalogStore {
         let limit = query.page_size.unwrap_or(20).min(200);
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
 
+        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let rows = sqlx::query(LIST_CATEGORIES_SQL)
-            .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(tenant_id)
+            .bind(organization_id)
             .bind(parse_optional_id("parent_id", query.parent_id.as_deref())?)
             .bind(query.status.as_deref())
             .bind(query.root_only)
@@ -1408,10 +1437,10 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to list categories", error))?;
 
         let mut categories: Vec<CategoryRecord> = rows.iter().map(map_category_row).collect();
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
         attach_category_locale(
             &self.pool,
             tenant_id,
+            organization_id,
             query.locale.as_deref(),
             &mut categories,
         )
@@ -1425,10 +1454,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_CATEGORIES_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id("parent_id", query.parent_id.as_deref())?)
             .bind(query.status.as_deref())
             .bind(query.root_only)
@@ -1442,9 +1468,11 @@ impl PostgresCommerceCatalogStore {
         query: &CategoryRetrieveQuery,
     ) -> Result<Option<CategoryRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let row = sqlx::query(RETRIEVE_CATEGORY_SQL)
             .bind(tenant_id)
             .bind(parse_id("category_id", &query.category_id)?)
+            .bind(organization_id)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve category", error))?;
@@ -1455,6 +1483,7 @@ impl PostgresCommerceCatalogStore {
                 attach_category_locale(
                     &self.pool,
                     tenant_id,
+                    organization_id,
                     query.locale.as_deref(),
                     &mut categories,
                 )
@@ -1485,17 +1514,20 @@ impl PostgresCommerceCatalogStore {
             .await
             .map_err(|error| store_error("failed to open category transaction", error))?;
 
+        let back_parent_id =
+            parse_optional_id("back_parent_id", command.back_parent_id.as_deref())?;
         let (path, depth) = match parent_id {
             None => (format!("/{id}/"), 0_i64),
             Some(parent) => {
-                let parent_row = lock_category(&mut transaction, tenant_id, parent).await?;
+                let parent_row =
+                    lock_category(&mut transaction, tenant_id, organization_id, parent).await?;
                 let depth = parent_row.depth + 1;
                 (format!("{}{id}/", parent_row.path), depth)
             }
         };
-
-        let back_parent_id =
-            parse_optional_id("back_parent_id", command.back_parent_id.as_deref())?;
+        if let Some(back_parent) = back_parent_id {
+            lock_category(&mut transaction, tenant_id, organization_id, back_parent).await?;
+        }
         let row = sqlx::query(INSERT_CATEGORY_SQL)
             .bind(id)
             .bind(tenant_id)
@@ -1513,7 +1545,7 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to create category", error))?;
 
         if let Some(parent) = parent_id {
-            refresh_leaf_state(&mut transaction, tenant_id, parent).await?;
+            refresh_leaf_state(&mut transaction, tenant_id, organization_id, parent).await?;
         }
 
         if !crate::postgres_translations::is_default_locale(command.locale.as_deref()) {
@@ -1552,6 +1584,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateCategoryCommand,
     ) -> Result<GuardedWrite<CategoryRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("category_id", &command.category_id)?;
         let requested_parent = parse_optional_id("parent_id", command.parent_id.as_deref())?;
 
@@ -1561,7 +1594,7 @@ impl PostgresCommerceCatalogStore {
             .await
             .map_err(|error| store_error("failed to open category transaction", error))?;
 
-        let current = lock_category(&mut transaction, tenant_id, id).await?;
+        let current = lock_category(&mut transaction, tenant_id, organization_id, id).await?;
         let previous_parent = current.parent_id;
 
         if let Some(new_parent) = requested_parent {
@@ -1571,7 +1604,8 @@ impl PostgresCommerceCatalogStore {
                         "a category cannot be its own parent",
                     ));
                 }
-                let parent_row = lock_category(&mut transaction, tenant_id, new_parent).await?;
+                let parent_row =
+                    lock_category(&mut transaction, tenant_id, organization_id, new_parent).await?;
                 // A category may not move under one of its own descendants: that would detach the
                 // subtree from every root and make `path` a cycle.
                 if parent_row.path.starts_with(&current.path) {
@@ -1593,6 +1627,7 @@ impl PostgresCommerceCatalogStore {
                     .bind(depth_delta)
                     .bind(tenant_id)
                     .bind(&old_path)
+                    .bind(organization_id)
                     .execute(&mut *transaction)
                     .await
                     .map_err(|error| store_error("failed to move category subtree", error))?;
@@ -1601,14 +1636,15 @@ impl PostgresCommerceCatalogStore {
                     .bind(new_parent)
                     .bind(tenant_id)
                     .bind(id)
+                    .bind(organization_id)
                     .execute(&mut *transaction)
                     .await
                     .map_err(|error| store_error("failed to repoint category parent", error))?;
 
                 if let Some(previous) = previous_parent {
-                    refresh_leaf_state(&mut transaction, tenant_id, previous).await?;
+                    refresh_leaf_state(&mut transaction, tenant_id, organization_id, previous).await?;
                 }
-                refresh_leaf_state(&mut transaction, tenant_id, new_parent).await?;
+                refresh_leaf_state(&mut transaction, tenant_id, organization_id, new_parent).await?;
             }
         }
 
@@ -1623,6 +1659,11 @@ impl PostgresCommerceCatalogStore {
                 .transpose()?,
             None => current.back_parent_id,
         };
+        if let Some(back_parent) = back_parent_id {
+            if Some(back_parent) != current.back_parent_id {
+                lock_category(&mut transaction, tenant_id, organization_id, back_parent).await?;
+            }
+        }
         // A non-default locale carries the display text to the translation row; COALESCE
         // keeps the base row's default-language name.
         let locale_is_default =
@@ -1639,6 +1680,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
@@ -1652,6 +1694,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_CATEGORY_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "category",
@@ -1697,6 +1740,7 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteCategoryCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("category_id", &command.category_id)?;
 
         let mut transaction = self
@@ -1705,11 +1749,12 @@ impl PostgresCommerceCatalogStore {
             .await
             .map_err(|error| store_error("failed to open category transaction", error))?;
 
-        let current = lock_category(&mut transaction, tenant_id, id).await?;
+        let current = lock_category(&mut transaction, tenant_id, organization_id, id).await?;
 
         let live_children: i64 = sqlx::query_scalar(COUNT_LIVE_CHILDREN_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to count child categories", error))?;
@@ -1722,6 +1767,7 @@ impl PostgresCommerceCatalogStore {
         let live_products: i64 = sqlx::query_scalar(COUNT_LIVE_CATEGORY_PRODUCTS_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to count category products", error))?;
@@ -1735,6 +1781,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&mut *transaction)
             .await
@@ -1746,6 +1793,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_CATEGORY_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "category",
@@ -1755,7 +1803,7 @@ impl PostgresCommerceCatalogStore {
         }
 
         if let Some(parent) = current.parent_id {
-            refresh_leaf_state(&mut transaction, tenant_id, parent).await?;
+            refresh_leaf_state(&mut transaction, tenant_id, organization_id, parent).await?;
         }
 
         transaction

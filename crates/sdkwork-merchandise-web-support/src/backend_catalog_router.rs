@@ -111,6 +111,19 @@ macro_rules! parse_optional_int64_or_400 {
     };
 }
 
+/// Resolves the resolved organization scope carried by the verified runtime subject.
+///
+/// A request never supplies its organization selector; it is read only from the
+/// authenticated subject and fails closed when the subject carries no scope.
+fn required_organization_id(
+    subject: &crate::subject::WebRuntimeSubject,
+) -> Result<String, Response> {
+    match subject.organization_id.as_deref().map(str::trim) {
+        Some(id) if !id.is_empty() => Ok(id.to_owned()),
+        _ => Err(validation_response("organization_id is required")),
+    }
+}
+
 /// Parses a three-state `int64` body field: absent stays absent, an explicit JSON `null` becomes
 /// `Some(None)` — the clearing state — and a value becomes `Some(Some(minor))`.
 ///
@@ -259,9 +272,13 @@ async fn backend_list_categories(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match CategoryListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.parent_id.as_deref(),
         params.status.as_deref(),
         params.locale.as_deref(),
@@ -292,9 +309,9 @@ async fn backend_create_category(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let sort_order =
         parse_optional_int64_or_400!("sortOrder", body.sort_order.as_deref()).unwrap_or(0);
@@ -331,6 +348,10 @@ async fn backend_update_category(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -350,6 +371,7 @@ async fn backend_update_category(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         category_id,
         parent_id: body.parent_id,
@@ -383,6 +405,10 @@ async fn backend_delete_category(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -394,6 +420,7 @@ async fn backend_delete_category(
     let command = DeleteCategoryCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         category_id,
     };
@@ -417,9 +444,13 @@ async fn backend_list_products(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match ProductSpuListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.q.as_deref(),
         params.category_id.as_deref(),
         params.brand_id.as_deref(),
@@ -454,8 +485,13 @@ async fn backend_retrieve_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match ProductSpuRetrieveQuery::new(
         &subject.tenant_id,
+        &organization_id,
         &product_id,
         params.locale.as_deref(),
     ) {
@@ -483,9 +519,9 @@ async fn backend_create_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let product_type = parse_or_422!(ProductType::from_storage_str(&body.product_type));
     let actor = subject.user_id.clone();
@@ -528,6 +564,10 @@ async fn backend_update_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -546,6 +586,7 @@ async fn backend_update_product(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         spu_id: product_id,
         title: body.title,
@@ -585,6 +626,10 @@ async fn backend_delete_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -596,6 +641,7 @@ async fn backend_delete_product(
     let command = DeleteProductSpuCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         spu_id: product_id,
     };
@@ -620,6 +666,10 @@ async fn backend_publish_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -631,6 +681,7 @@ async fn backend_publish_product(
     let command = PublishSpuCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         spu_id: product_id,
     };
@@ -659,6 +710,10 @@ async fn backend_archive_product(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -670,6 +725,7 @@ async fn backend_archive_product(
     let command = ArchiveSpuCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         spu_id: product_id,
     };
@@ -697,9 +753,13 @@ async fn backend_list_skus(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match ProductSkuListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.product_id.as_deref(),
         params.attribute_value_id.as_deref(),
         params.status.as_deref(),
@@ -730,9 +790,9 @@ async fn backend_create_sku(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let sale_price_minor = parse_int64_or_400!("salePriceMinor", &body.sale_price_minor);
     let list_price_minor =
@@ -806,6 +866,10 @@ async fn backend_update_sku(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -833,6 +897,7 @@ async fn backend_update_sku(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         sku_id,
         name: body.name,
@@ -896,6 +961,10 @@ async fn backend_delete_sku(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -907,6 +976,7 @@ async fn backend_delete_sku(
     let command = DeleteProductSkuCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         sku_id,
     };
@@ -930,9 +1000,13 @@ async fn backend_list_attributes(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match AttributeListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.status.as_deref(),
         params.locale.as_deref(),
         params.page,
@@ -961,9 +1035,9 @@ async fn backend_create_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let value_type = parse_or_422!(AttributeValueType::from_storage_str(&body.value_type));
     let input_hint = parse_or_422!(AttributeInputHint::from_storage_str(&body.input_hint));
@@ -1003,9 +1077,13 @@ async fn backend_list_category_attributes(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match CategoryAttributeListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.category_id.as_deref(),
         params.attribute_id.as_deref(),
         params.status.as_deref(),
@@ -1035,9 +1113,9 @@ async fn backend_create_category_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let sort_order =
         parse_optional_int64_or_400!("sortOrder", body.sort_order.as_deref()).unwrap_or(0);
@@ -1080,6 +1158,10 @@ async fn backend_update_category_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1091,6 +1173,7 @@ async fn backend_update_category_attribute(
     let command = UpdateCategoryAttributeCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         binding_id,
         role: match body.role.as_deref() {
@@ -1136,6 +1219,10 @@ async fn backend_delete_category_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1147,6 +1234,7 @@ async fn backend_delete_category_attribute(
     let command = DeleteCategoryAttributeCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         binding_id,
     };
@@ -1172,9 +1260,13 @@ async fn backend_list_price_lists(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match PriceListListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.currency_code.as_deref(),
         params.market_code.as_deref(),
         params.customer_segment.as_deref(),
@@ -1205,9 +1297,9 @@ async fn backend_create_price_list(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let actor = subject.user_id.clone();
     let command = CreatePriceListCommand {
@@ -1241,6 +1333,10 @@ async fn backend_update_price_list(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1258,6 +1354,7 @@ async fn backend_update_price_list(
     let command = UpdatePriceListCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         price_list_id,
         name: body.name,
@@ -1292,6 +1389,10 @@ async fn backend_update_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1311,6 +1412,7 @@ async fn backend_update_attribute(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         attribute_id,
         name: body.name,
@@ -1342,10 +1444,14 @@ async fn backend_list_attribute_values(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match AttributeValueListQuery::new(
         &subject.tenant_id,
+        &organization_id,
         &params.attribute_id,
-        subject.organization_id.as_deref(),
         params.status.as_deref(),
         params.locale.as_deref(),
         params.page,
@@ -1379,9 +1485,9 @@ async fn backend_create_attribute_value(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let sort_order =
         parse_optional_int64_or_400!("sortOrder", body.sort_order.as_deref()).unwrap_or(0);
@@ -1419,6 +1525,10 @@ async fn backend_update_attribute_value(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1438,6 +1548,7 @@ async fn backend_update_attribute_value(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         attribute_value_id: value_id,
         display_value: body.display_value,
@@ -1476,6 +1587,10 @@ async fn backend_delete_attribute_value(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1487,6 +1602,7 @@ async fn backend_delete_attribute_value(
     let command = DeleteAttributeValueCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         attribute_value_id: value_id,
     };
@@ -1518,6 +1634,10 @@ async fn backend_replace_product_attributes(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1542,6 +1662,7 @@ async fn backend_replace_product_attributes(
     let command = ReplaceProductAttributesCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         spu_id: product_id,
         attributes,
         expected_version,
@@ -1572,8 +1693,13 @@ async fn backend_retrieve_category(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match CategoryRetrieveQuery::new(
         &subject.tenant_id,
+        &organization_id,
         &category_id,
         params.locale.as_deref(),
     ) {
@@ -1602,8 +1728,17 @@ async fn backend_retrieve_sku(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query =
-        match ProductSkuRetrieveQuery::new(&subject.tenant_id, &sku_id, params.locale.as_deref()) {
+        match ProductSkuRetrieveQuery::new(
+            &subject.tenant_id,
+            &organization_id,
+            &sku_id,
+            params.locale.as_deref(),
+        ) {
             Ok(query) => query,
             Err(error) => return validation_response(error.message()),
         };
@@ -1627,8 +1762,13 @@ async fn backend_retrieve_attribute(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match AttributeRetrieveQuery::new(
         &subject.tenant_id,
+        &organization_id,
         &attribute_id,
         params.locale.as_deref(),
     ) {
@@ -1654,7 +1794,11 @@ async fn backend_retrieve_price_list(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let query = match PriceListRetrieveQuery::new(&subject.tenant_id, &price_list_id) {
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
+    let query = match PriceListRetrieveQuery::new(&subject.tenant_id, &organization_id, &price_list_id) {
         Ok(query) => query,
         Err(error) => return validation_response(error.message()),
     };
@@ -1677,9 +1821,13 @@ async fn backend_list_brands(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match BrandListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         params.status.as_deref(),
         params.locale.as_deref(),
         params.page,
@@ -1709,8 +1857,17 @@ async fn backend_retrieve_brand(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query =
-        match BrandRetrieveQuery::new(&subject.tenant_id, &brand_id, params.locale.as_deref()) {
+        match BrandRetrieveQuery::new(
+            &subject.tenant_id,
+            &organization_id,
+            &brand_id,
+            params.locale.as_deref(),
+        ) {
             Ok(query) => query,
             Err(error) => return validation_response(error.message()),
         };
@@ -1734,9 +1891,9 @@ async fn backend_create_brand(
         Err(message) => return unauthorized_response(message),
     };
     let actor = subject.user_id.clone();
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let sort_order =
         parse_optional_int64_or_400!("sortOrder", body.sort_order.as_deref()).unwrap_or(0);
@@ -1771,6 +1928,10 @@ async fn backend_update_brand(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1789,6 +1950,7 @@ async fn backend_update_brand(
         locale: body.locale,
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         brand_id,
         name: body.name,
@@ -1820,6 +1982,10 @@ async fn backend_delete_brand(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1830,6 +1996,7 @@ async fn backend_delete_brand(
     let command = DeleteBrandCommand {
         actor: subject.user_id.clone(),
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         brand_id,
     };
@@ -1866,10 +2033,14 @@ async fn backend_list_price_list_items(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let query = match PriceListItemListQuery::new(
         &subject.tenant_id,
+        &organization_id,
         &params.list_id,
-        subject.organization_id.as_deref(),
         params.sku_id.as_deref(),
         params.status.as_deref(),
         params.page,
@@ -1898,9 +2069,9 @@ async fn backend_create_price_list_item(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let price_minor = parse_int64_or_400!("priceMinor", &body.price_minor);
     let min_quantity =
@@ -1936,6 +2107,10 @@ async fn backend_update_price_list_item(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1953,6 +2128,7 @@ async fn backend_update_price_list_item(
     let command = UpdatePriceListItemCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         price_list_item_id: item_id,
         price_minor: parse_optional_int64_or_400!("priceMinor", body.price_minor.as_deref()),
@@ -1987,6 +2163,10 @@ async fn backend_delete_price_list_item(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -1998,6 +2178,7 @@ async fn backend_delete_price_list_item(
     let command = DeletePriceListItemCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         price_list_item_id: item_id,
     };
@@ -2043,6 +2224,10 @@ async fn backend_list_media(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
     let owner_type = match params.owner_type.as_deref() {
         Some(raw) => {
             Some(parse_or_422!(MediaOwnerType::from_storage_str("ownerType", raw)).as_storage_str())
@@ -2057,7 +2242,7 @@ async fn backend_list_media(
     };
     let query = match MediaListQuery::new(
         &subject.tenant_id,
-        subject.organization_id.as_deref(),
+        &organization_id,
         owner_type,
         params.owner_id.as_deref(),
         media_role,
@@ -2094,9 +2279,9 @@ async fn backend_create_media(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
-    let organization_id = match subject.organization_id.as_deref() {
-        Some(id) => id.to_owned(),
-        None => return validation_response("organization_id is required"),
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
     };
     let owner_type = parse_or_422!(MediaOwnerType::from_storage_str(
         "ownerType",
@@ -2144,6 +2329,10 @@ async fn backend_update_media(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -2165,6 +2354,7 @@ async fn backend_update_media(
     let command = UpdateMediaCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         media_id,
         media_role,
@@ -2203,6 +2393,10 @@ async fn backend_delete_media(
         Ok(subject) => subject,
         Err(message) => return unauthorized_response(message),
     };
+    let organization_id = match required_organization_id(&subject) {
+        Ok(value) => value,
+        Err(response) => return response,
+    };
 
     // Read before the body is used for anything, so a request that did not say which version it is
     // editing is refused with `428` rather than being allowed to reach a write.
@@ -2214,6 +2408,7 @@ async fn backend_delete_media(
     let command = DeleteMediaCommand {
         actor,
         tenant_id: subject.tenant_id,
+        organization_id,
         expected_version,
         media_id,
     };
