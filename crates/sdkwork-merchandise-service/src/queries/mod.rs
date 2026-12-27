@@ -3,7 +3,7 @@ use sdkwork_contract_service::CommerceServiceError;
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CategoryListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub parent_id: Option<String>,
     pub status: Option<String>,
     pub page: Option<i64>,
@@ -22,6 +22,7 @@ pub struct CategoryListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CategoryRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub category_id: String,
     /// The locale the text fields are rendered in; missing translations fall back to the base row.
     pub locale: Option<String>,
@@ -30,7 +31,7 @@ pub struct CategoryRetrieveQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AttributeListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub status: Option<String>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
@@ -42,7 +43,7 @@ pub struct AttributeListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BrandListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub status: Option<String>,
     pub page: Option<i64>,
     pub page_size: Option<i64>,
@@ -54,6 +55,7 @@ pub struct BrandListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct BrandRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub brand_id: String,
     pub locale: Option<String>,
 }
@@ -62,19 +64,20 @@ pub struct BrandRetrieveQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AttributeRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub attribute_id: String,
     pub locale: Option<String>,
 }
 
 /// Lists one attribute's dictionary values.
 ///
-/// `attribute_id` is required — a value without its attribute is meaningless, and the collection is
-/// always read in the context of one attribute's editor — so it is an address rather than an
+/// `attribute_id` is required 鈥?a value without its attribute is meaningless, and the collection is
+/// always read in the context of one attribute's editor 鈥?so it is an address rather than an
 /// optional filter.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct AttributeValueListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub attribute_id: String,
     pub status: Option<String>,
     pub locale: Option<String>,
@@ -86,6 +89,7 @@ pub struct AttributeValueListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProductAttributesRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub spu_id: String,
 }
 
@@ -96,7 +100,7 @@ pub struct ProductAttributesRetrieveQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PriceListListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub currency_code: Option<String>,
     pub market_code: Option<String>,
     pub customer_segment: Option<String>,
@@ -109,6 +113,7 @@ pub struct PriceListListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PriceListRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub price_list_id: String,
 }
 
@@ -120,7 +125,7 @@ pub struct PriceListRetrieveQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct PriceListItemListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub price_list_id: String,
     pub sku_id: Option<String>,
     pub status: Option<String>,
@@ -136,7 +141,7 @@ pub struct PriceListItemListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CategoryAttributeListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub category_id: Option<String>,
     pub attribute_id: Option<String>,
     pub status: Option<String>,
@@ -148,11 +153,11 @@ pub struct CategoryAttributeListQuery {
 ///
 /// `q` is free-text search. It is matched against the SPU's own identifier and its titles, because
 /// those are the fields an operator types when looking for a product; it never reaches SQL as
-/// text — the statement binds it as a parameter and builds the `ILIKE` pattern inside the driver.
+/// text 鈥?the statement binds it as a parameter and builds the `ILIKE` pattern inside the driver.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProductSpuListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub q: Option<String>,
     pub category_id: Option<String>,
     /// Narrows the page to one brand.
@@ -169,20 +174,21 @@ pub struct ProductSpuListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProductSpuRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub spu_id: String,
     pub locale: Option<String>,
 }
 
 /// Lists SKUs.
 ///
-/// `attribute_value_id` narrows the page to the SKUs that sit on one sales-axis value — the
+/// `attribute_value_id` narrows the page to the SKUs that sit on one sales-axis value 鈥?the
 /// buyer-facing question "which bodies does this trim come in". It is a filter rather than part of
 /// the address because a value is shared by every SKU that carries it, and it is the read path
 /// `idx_commerce_product_sku_attribute_tenant_value` exists for.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProductSkuListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub spu_id: Option<String>,
     pub attribute_value_id: Option<String>,
     pub status: Option<String>,
@@ -195,20 +201,21 @@ pub struct ProductSkuListQuery {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ProductSkuRetrieveQuery {
     pub tenant_id: String,
+    pub organization_id: String,
     pub sku_id: String,
     pub locale: Option<String>,
 }
 
 /// Lists media attachments.
 ///
-/// `owner_type` and `owner_id` are filters that only mean something together — an id alone is
-/// ambiguous across the four owner tables — so the repository narrows on the pair and a caller that
+/// `owner_type` and `owner_id` are filters that only mean something together 鈥?an id alone is
+/// ambiguous across the four owner tables 鈥?so the repository narrows on the pair and a caller that
 /// supplies one without the other gets the whole tenant's attachments rather than a wrong set.
 /// That is deliberate: the pair is an optimisation of the address, not an access rule.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct MediaListQuery {
     pub tenant_id: String,
-    pub organization_id: Option<String>,
+    pub organization_id: String,
     pub owner_type: Option<String>,
     pub owner_id: Option<String>,
     pub media_role: Option<String>,
@@ -269,7 +276,7 @@ impl CategoryListQuery {
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         tenant_id: &str,
-        organization_id: Option<&str>,
+        organization_id: &str,
         parent_id: Option<&str>,
         status: Option<&str>,
         locale: Option<&str>,
@@ -293,7 +300,7 @@ impl CategoryListQuery {
         }
         Ok(Self {
             tenant_id: required_text("tenant_id", tenant_id)?,
-            organization_id: optional_text(organization_id),
+            organization_id: required_text("organization_id", organization_id)?,
             parent_id: optional_text(parent_id),
             status: optional_text(status),
             locale: optional_text(locale),
@@ -303,22 +310,22 @@ impl CategoryListQuery {
         })
     }
 }
-impl_query_new!(CategoryRetrieveQuery, required: [tenant_id, category_id], optional: [locale]);
-impl_query_new!(AttributeListQuery, required: [tenant_id], optional: [organization_id, status, locale], page: [page, page_size]);
-impl_query_new!(BrandListQuery, required: [tenant_id], optional: [organization_id, status, locale], page: [page, page_size]);
-impl_query_new!(BrandRetrieveQuery, required: [tenant_id, brand_id], optional: [locale]);
-impl_query_new!(AttributeRetrieveQuery, required: [tenant_id, attribute_id], optional: [locale]);
-impl_query_new!(PriceListRetrieveQuery, required: [tenant_id, price_list_id], optional: []);
-impl_query_new!(AttributeValueListQuery, required: [tenant_id, attribute_id], optional: [organization_id, status, locale], page: [page, page_size]);
-impl_query_new!(ProductAttributesRetrieveQuery, required: [tenant_id, spu_id], optional: []);
-impl_query_new!(PriceListListQuery, required: [tenant_id], optional: [organization_id, currency_code, market_code, customer_segment, status], page: [page, page_size]);
-impl_query_new!(PriceListItemListQuery, required: [tenant_id, price_list_id], optional: [organization_id, sku_id, status], page: [page, page_size]);
-impl_query_new!(CategoryAttributeListQuery, required: [tenant_id], optional: [organization_id, category_id, attribute_id, status], page: [page, page_size]);
-impl_query_new!(ProductSpuListQuery, required: [tenant_id], optional: [organization_id, q, category_id, brand_id, product_type, status, sort, locale], page: [page, page_size]);
-impl_query_new!(ProductSpuRetrieveQuery, required: [tenant_id, spu_id], optional: [locale]);
-impl_query_new!(ProductSkuListQuery, required: [tenant_id], optional: [organization_id, spu_id, attribute_value_id, status, locale], page: [page, page_size]);
-impl_query_new!(ProductSkuRetrieveQuery, required: [tenant_id, sku_id], optional: [locale]);
-impl_query_new!(MediaListQuery, required: [tenant_id], optional: [organization_id, owner_type, owner_id, media_role, status], page: [page, page_size]);
+impl_query_new!(CategoryRetrieveQuery, required: [tenant_id, organization_id, category_id], optional: [locale]);
+impl_query_new!(AttributeListQuery, required: [tenant_id, organization_id], optional: [status, locale], page: [page, page_size]);
+impl_query_new!(BrandListQuery, required: [tenant_id, organization_id], optional: [status, locale], page: [page, page_size]);
+impl_query_new!(BrandRetrieveQuery, required: [tenant_id, organization_id, brand_id], optional: [locale]);
+impl_query_new!(AttributeRetrieveQuery, required: [tenant_id, organization_id, attribute_id], optional: [locale]);
+impl_query_new!(PriceListRetrieveQuery, required: [tenant_id, organization_id, price_list_id], optional: []);
+impl_query_new!(AttributeValueListQuery, required: [tenant_id, organization_id, attribute_id], optional: [status, locale], page: [page, page_size]);
+impl_query_new!(ProductAttributesRetrieveQuery, required: [tenant_id, organization_id, spu_id], optional: []);
+impl_query_new!(PriceListListQuery, required: [tenant_id, organization_id], optional: [currency_code, market_code, customer_segment, status], page: [page, page_size]);
+impl_query_new!(PriceListItemListQuery, required: [tenant_id, organization_id, price_list_id], optional: [sku_id, status], page: [page, page_size]);
+impl_query_new!(CategoryAttributeListQuery, required: [tenant_id, organization_id], optional: [category_id, attribute_id, status], page: [page, page_size]);
+impl_query_new!(ProductSpuListQuery, required: [tenant_id, organization_id], optional: [q, category_id, brand_id, product_type, status, sort, locale], page: [page, page_size]);
+impl_query_new!(ProductSpuRetrieveQuery, required: [tenant_id, organization_id, spu_id], optional: [locale]);
+impl_query_new!(ProductSkuListQuery, required: [tenant_id, organization_id], optional: [spu_id, attribute_value_id, status, locale], page: [page, page_size]);
+impl_query_new!(ProductSkuRetrieveQuery, required: [tenant_id, organization_id, sku_id], optional: [locale]);
+impl_query_new!(MediaListQuery, required: [tenant_id, organization_id], optional: [owner_type, owner_id, media_role, status], page: [page, page_size]);
 
 fn required_text(field_name: &str, value: &str) -> Result<String, CommerceServiceError> {
     crate::validation::require_non_empty(field_name, value)?;
@@ -353,3 +360,4 @@ mod tests {
         assert_eq!(error.message(), "page_size must be between 1 and 200");
     }
 }
+

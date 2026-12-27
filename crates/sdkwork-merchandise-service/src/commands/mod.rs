@@ -35,6 +35,8 @@ pub struct UpdateCategoryCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub category_id: String,
     pub parent_id: Option<String>,
     /// Three-state: the back-tree position is removable without touching the front tree, and the
@@ -58,6 +60,8 @@ pub struct DeleteCategoryCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub category_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -111,6 +115,8 @@ pub struct UpdateAttributeCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub attribute_id: String,
     pub name: Option<String>,
     /// The unit the attribute's values are denominated in (`cm`, `kg`). Three-state for the same
@@ -166,6 +172,8 @@ pub struct UpdateAttributeValueCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub attribute_value_id: String,
     pub display_value: Option<String>,
     pub color_hex: Option<Option<String>>,
@@ -192,6 +200,8 @@ pub struct DeleteAttributeValueCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub attribute_value_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -234,6 +244,8 @@ pub struct ReplaceProductAttributesCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub spu_id: String,
     pub attributes: Vec<ProductAttributeValueInput>,
     /// The SPU row version the caller read, taken from the request's `If-Match` precondition.
@@ -264,6 +276,8 @@ pub struct UpdatePriceListCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub price_list_id: String,
     pub name: Option<String>,
     /// Three-state: the column is nullable, so an omitted key keeps the stored segment while an
@@ -327,6 +341,8 @@ pub struct UpdateProductSpuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub spu_id: String,
     pub title: Option<String>,
     pub subtitle: Option<String>,
@@ -400,6 +416,8 @@ pub struct DeleteProductSpuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub spu_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -415,6 +433,8 @@ pub struct PublishSpuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub spu_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -430,6 +450,8 @@ pub struct ArchiveSpuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub spu_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -536,6 +558,8 @@ pub struct UpdateProductSkuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub sku_id: String,
     pub name: Option<String>,
     pub title: Option<String>,
@@ -580,6 +604,8 @@ pub struct DeleteProductSkuCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub sku_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -631,6 +657,8 @@ pub struct UpdateMediaCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub media_id: String,
     pub media_role: Option<MediaRole>,
     pub resource_snapshot: Option<serde_json::Value>,
@@ -651,6 +679,8 @@ pub struct DeleteMediaCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub media_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -690,6 +720,8 @@ pub struct UpdateBrandCommand {
     pub locale: Option<String>,
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub brand_id: String,
     pub name: Option<String>,
     pub description: Option<Option<String>>,
@@ -713,6 +745,8 @@ pub struct UpdateBrandCommand {
 pub struct DeleteBrandCommand {
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub brand_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -757,6 +791,8 @@ pub struct UpdatePriceListItemCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub price_list_item_id: String,
     pub price_minor: Option<i64>,
     pub min_quantity: Option<i64>,
@@ -776,6 +812,8 @@ pub struct DeletePriceListItemCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub price_list_item_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -822,6 +860,8 @@ pub struct UpdateCategoryAttributeCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub binding_id: String,
     pub role: Option<AttributeRole>,
     pub required: Option<bool>,
@@ -844,6 +884,8 @@ pub struct DeleteCategoryAttributeCommand {
     /// The authenticated principal this write is attributed to.
     pub actor: String,
     pub tenant_id: String,
+    /// The resolved organization scope (0 for a TENANT login, positive id for an ORGANIZATION login).
+    pub organization_id: String,
     pub binding_id: String,
     /// The row version the caller read, taken from the request's `If-Match` precondition.
     ///
@@ -891,6 +933,7 @@ impl UpdateCategoryCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("category_id", &self.category_id)?;
         if let Some(name) = self.name.as_deref() {
             crate::validation::require_non_empty("name", name)?;
@@ -903,7 +946,7 @@ impl UpdateCategoryCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteCategoryCommand, tenant_id, category_id);
+impl_required_text_command!(DeleteCategoryCommand, tenant_id, category_id, organization_id);
 /// `CreateAttributeCommand` validates its values as well as its text fields.
 ///
 /// The repository inserts one `commerce_product_attribute_value` row per entry, and the baseline
@@ -960,6 +1003,7 @@ impl UpdateAttributeCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("attribute_id", &self.attribute_id)?;
         if let Some(name) = self.name.as_deref() {
             crate::validation::require_non_empty("name", name)?;
@@ -1011,6 +1055,7 @@ impl UpdateAttributeValueCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("attribute_value_id", &self.attribute_value_id)?;
         if let Some(display) = self.display_value.as_deref() {
             crate::validation::require_non_empty("display_value", display)?;
@@ -1033,7 +1078,7 @@ impl UpdateAttributeValueCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteAttributeValueCommand, tenant_id, attribute_value_id);
+impl_required_text_command!(DeleteAttributeValueCommand, tenant_id, attribute_value_id, organization_id);
 /// `ReplaceProductAttributesCommand` validates each entry's carrier exclusivity and the set's
 /// distinctness before any SQL runs.
 ///
@@ -1045,6 +1090,7 @@ impl ReplaceProductAttributesCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("spu_id", &self.spu_id)?;
         let mut seen = std::collections::BTreeSet::new();
         for entry in &self.attributes {
@@ -1130,6 +1176,7 @@ impl UpdateBrandCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("brand_id", &self.brand_id)?;
         if let Some(name) = self.name.as_deref() {
             crate::validation::require_non_empty("name", name)?;
@@ -1148,7 +1195,7 @@ impl UpdateBrandCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteBrandCommand, actor, tenant_id, brand_id);
+impl_required_text_command!(DeleteBrandCommand, actor, tenant_id, brand_id, organization_id);
 impl CreatePriceListItemCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
@@ -1169,6 +1216,7 @@ impl UpdatePriceListItemCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("price_list_item_id", &self.price_list_item_id)?;
         if let Some(minor) = self.price_minor {
             crate::validation::require_non_negative_minor("price_minor", minor)?;
@@ -1183,8 +1231,8 @@ impl UpdatePriceListItemCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeletePriceListItemCommand, tenant_id, price_list_item_id);
-impl_required_text_command!(UpdatePriceListCommand, tenant_id, price_list_id);
+impl_required_text_command!(DeletePriceListItemCommand, tenant_id, price_list_item_id, organization_id);
+impl_required_text_command!(UpdatePriceListCommand, tenant_id, price_list_id, organization_id);
 // `product_type` and `category_id` are typed/required, so presence is guaranteed by the type
 // rather than by a runtime string check.
 //
@@ -1216,6 +1264,7 @@ impl UpdateProductSpuCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("spu_id", &self.spu_id)?;
         if let Some(title) = self.title.as_deref() {
             crate::validation::require_non_empty("title", title)?;
@@ -1236,9 +1285,9 @@ impl UpdateProductSpuCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteProductSpuCommand, tenant_id, spu_id);
-impl_required_text_command!(PublishSpuCommand, tenant_id, spu_id);
-impl_required_text_command!(ArchiveSpuCommand, tenant_id, spu_id);
+impl_required_text_command!(DeleteProductSpuCommand, tenant_id, spu_id, organization_id);
+impl_required_text_command!(PublishSpuCommand, tenant_id, spu_id, organization_id);
+impl_required_text_command!(ArchiveSpuCommand, tenant_id, spu_id, organization_id);
 /// `CreateProductSkuCommand` validates its prices and its axis set as well as its text fields.
 ///
 /// The baseline pins both amounts with `>= 0` and the wire pattern is `^[0-9]+$`, so a negative
@@ -1288,6 +1337,7 @@ impl UpdateProductSkuCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("sku_id", &self.sku_id)?;
         if let Some(name) = self.name.as_deref() {
             crate::validation::require_non_empty("name", name)?;
@@ -1361,7 +1411,7 @@ fn require_metadata_object(metadata: &Value) -> Result<(), CommerceServiceError>
         ))
     }
 }
-impl_required_text_command!(DeleteProductSkuCommand, tenant_id, sku_id);
+impl_required_text_command!(DeleteProductSkuCommand, tenant_id, sku_id, organization_id);
 /// `CreateCategoryAttributeCommand` validates its inheritance source as well as its text fields.
 ///
 /// `ck_commerce_product_category_attribute_source_not_self` rejects
@@ -1385,8 +1435,8 @@ impl CreateCategoryAttributeCommand {
         Ok(())
     }
 }
-impl_required_text_command!(UpdateCategoryAttributeCommand, tenant_id, binding_id);
-impl_required_text_command!(DeleteCategoryAttributeCommand, tenant_id, binding_id);
+impl_required_text_command!(UpdateCategoryAttributeCommand, tenant_id, binding_id, organization_id);
+impl_required_text_command!(DeleteCategoryAttributeCommand, tenant_id, binding_id, organization_id);
 
 /// `CreateMediaCommand` validates the owner pair, the role/owner-kind cross-check, and the snapshot.
 ///
@@ -1435,6 +1485,7 @@ impl UpdateMediaCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
         crate::validation::require_non_empty("tenant_id", &self.tenant_id)?;
+        crate::validation::require_non_empty("organization_id", &self.organization_id)?;
         crate::validation::require_non_empty("media_id", &self.media_id)?;
         if let Some(sort_order) = self.sort_order {
             crate::validation::require_non_negative("sort_order", sort_order)?;
@@ -1456,4 +1507,4 @@ impl UpdateMediaCommand {
     }
 }
 
-impl_required_text_command!(DeleteMediaCommand, tenant_id, media_id);
+impl_required_text_command!(DeleteMediaCommand, tenant_id, media_id, organization_id);
