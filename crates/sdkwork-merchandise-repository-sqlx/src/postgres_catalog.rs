@@ -3488,18 +3488,18 @@ impl PostgresCommerceCatalogStore {
 
         let requested_category_id =
             parse_optional_id("category_id", command.category_id.as_deref())?;
-        if let Some(category_id) = requested_category_id {
-            ensure_scoped_reference(
-                &mut transaction,
-                OWNER_CATEGORY_EXISTS_SQL,
-                tenant_id,
-                organization_id,
-                category_id,
-                "category_id",
-                "category",
-            )
-            .await?;
-        }
+        let effective_category_id =
+            requested_category_id.unwrap_or_else(|| bigint_cell(&current, "category_id"));
+        ensure_scoped_reference(
+            &mut transaction,
+            OWNER_CATEGORY_EXISTS_SQL,
+            tenant_id,
+            organization_id,
+            effective_category_id,
+            "category_id",
+            "category",
+        )
+        .await?;
         let brand_id = match &command.brand_id {
             Some(decided) => decided
                 .as_deref()
