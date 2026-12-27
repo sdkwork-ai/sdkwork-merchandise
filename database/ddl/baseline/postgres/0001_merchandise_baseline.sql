@@ -1115,3 +1115,38 @@ ALTER TABLE commerce_product_media DROP CONSTRAINT IF EXISTS ck_commerce_product
 ALTER TABLE commerce_product_media
     ADD CONSTRAINT ck_commerce_product_media_role
         CHECK (media_role IN ('main_image', 'gallery_image', 'detail_image', 'sku_image', 'video', 'manual', 'certificate', 'logo'));
+
+-- Reference/FK and tenant-scope supporting indexes (DATABASE_SPEC.md section 10.1,
+-- DB180; baseline parity with 0004_merchandise_reference_indexes).
+CREATE INDEX IF NOT EXISTS idx_commerce_product_category_translation_category_id
+    ON commerce_product_category_translation (category_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_attribute_translation_attribute_id
+    ON commerce_product_attribute_translation (attribute_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_attribute_value_attribute_id
+    ON commerce_product_attribute_value (attribute_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_attribute_value_translation_attri_35f454de
+    ON commerce_product_attribute_value_translation (attribute_value_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_category_attribute_category_id
+    ON commerce_product_category_attribute (category_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_category_attribute_source_category_id
+    ON commerce_product_category_attribute (source_category_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_spu_translation_spu_id
+    ON commerce_product_spu_translation (spu_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_spu_attribute_spu_id
+    ON commerce_product_spu_attribute (spu_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_currency_code
+    ON commerce_product_sku (currency_code);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_attribute_sku_id
+    ON commerce_product_sku_attribute (sku_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_translation_sku_id
+    ON commerce_product_sku_translation (sku_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_price_list_currency_code
+    ON commerce_price_list (currency_code);
+CREATE INDEX IF NOT EXISTS idx_commerce_price_list_item_price_list_id
+    ON commerce_price_list_item (price_list_id);
+CREATE INDEX IF NOT EXISTS idx_commerce_price_list_item_price_list_id_currency_code
+    ON commerce_price_list_item (price_list_id, currency_code);
+CREATE INDEX IF NOT EXISTS idx_commerce_price_list_item_currency_code
+    ON commerce_price_list_item (currency_code);
+CREATE INDEX IF NOT EXISTS idx_commerce_product_brand_translation_brand_id
+    ON commerce_product_brand_translation (brand_id);
