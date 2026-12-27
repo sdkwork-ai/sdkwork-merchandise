@@ -368,11 +368,8 @@ mod tests {
         let error = ProductSpuRetrieveQuery::new("tenant-1", "", "1500", None).unwrap_err();
         assert_eq!(error.message(), "organization_id is required");
 
-        let error = ProductSkuListQuery::new(
-            "tenant-1", " ", None, None, None, None, None, None,
-        )
-        .unwrap_err();
+        let error = ProductSkuListQuery::new("tenant-1", " ", None, None, None, None, None, None)
+            .unwrap_err();
         assert_eq!(error.message(), "organization_id is required");
     }
 }
-

@@ -1732,16 +1732,15 @@ async fn backend_retrieve_sku(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let query =
-        match ProductSkuRetrieveQuery::new(
-            &subject.tenant_id,
-            &organization_id,
-            &sku_id,
-            params.locale.as_deref(),
-        ) {
-            Ok(query) => query,
-            Err(error) => return validation_response(error.message()),
-        };
+    let query = match ProductSkuRetrieveQuery::new(
+        &subject.tenant_id,
+        &organization_id,
+        &sku_id,
+        params.locale.as_deref(),
+    ) {
+        Ok(query) => query,
+        Err(error) => return validation_response(error.message()),
+    };
     match state.store.retrieve_sku(query).await {
         Ok(Some(data)) => {
             let version = data.version;
@@ -1798,10 +1797,11 @@ async fn backend_retrieve_price_list(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let query = match PriceListRetrieveQuery::new(&subject.tenant_id, &organization_id, &price_list_id) {
-        Ok(query) => query,
-        Err(error) => return validation_response(error.message()),
-    };
+    let query =
+        match PriceListRetrieveQuery::new(&subject.tenant_id, &organization_id, &price_list_id) {
+            Ok(query) => query,
+            Err(error) => return validation_response(error.message()),
+        };
     match state.store.retrieve_price_list(query).await {
         Ok(Some(data)) => {
             let version = data.version;
@@ -1861,16 +1861,15 @@ async fn backend_retrieve_brand(
         Ok(value) => value,
         Err(response) => return response,
     };
-    let query =
-        match BrandRetrieveQuery::new(
-            &subject.tenant_id,
-            &organization_id,
-            &brand_id,
-            params.locale.as_deref(),
-        ) {
-            Ok(query) => query,
-            Err(error) => return validation_response(error.message()),
-        };
+    let query = match BrandRetrieveQuery::new(
+        &subject.tenant_id,
+        &organization_id,
+        &brand_id,
+        params.locale.as_deref(),
+    ) {
+        Ok(query) => query,
+        Err(error) => return validation_response(error.message()),
+    };
     match state.store.retrieve_brand(query).await {
         Ok(Some(data)) => {
             let version = data.version;

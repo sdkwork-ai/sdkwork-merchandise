@@ -946,7 +946,12 @@ impl UpdateCategoryCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteCategoryCommand, tenant_id, category_id, organization_id);
+impl_required_text_command!(
+    DeleteCategoryCommand,
+    tenant_id,
+    category_id,
+    organization_id
+);
 /// `CreateAttributeCommand` validates its values as well as its text fields.
 ///
 /// The repository inserts one `commerce_product_attribute_value` row per entry, and the baseline
@@ -1078,7 +1083,12 @@ impl UpdateAttributeValueCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteAttributeValueCommand, tenant_id, attribute_value_id, organization_id);
+impl_required_text_command!(
+    DeleteAttributeValueCommand,
+    tenant_id,
+    attribute_value_id,
+    organization_id
+);
 /// `ReplaceProductAttributesCommand` validates each entry's carrier exclusivity and the set's
 /// distinctness before any SQL runs.
 ///
@@ -1195,7 +1205,13 @@ impl UpdateBrandCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeleteBrandCommand, actor, tenant_id, brand_id, organization_id);
+impl_required_text_command!(
+    DeleteBrandCommand,
+    actor,
+    tenant_id,
+    brand_id,
+    organization_id
+);
 impl CreatePriceListItemCommand {
     pub fn validate(&self) -> Result<(), CommerceServiceError> {
         crate::validation::require_non_empty("actor", &self.actor)?;
@@ -1231,8 +1247,18 @@ impl UpdatePriceListItemCommand {
         Ok(())
     }
 }
-impl_required_text_command!(DeletePriceListItemCommand, tenant_id, price_list_item_id, organization_id);
-impl_required_text_command!(UpdatePriceListCommand, tenant_id, price_list_id, organization_id);
+impl_required_text_command!(
+    DeletePriceListItemCommand,
+    tenant_id,
+    price_list_item_id,
+    organization_id
+);
+impl_required_text_command!(
+    UpdatePriceListCommand,
+    tenant_id,
+    price_list_id,
+    organization_id
+);
 // `product_type` and `category_id` are typed/required, so presence is guaranteed by the type
 // rather than by a runtime string check.
 //
@@ -1435,8 +1461,18 @@ impl CreateCategoryAttributeCommand {
         Ok(())
     }
 }
-impl_required_text_command!(UpdateCategoryAttributeCommand, tenant_id, binding_id, organization_id);
-impl_required_text_command!(DeleteCategoryAttributeCommand, tenant_id, binding_id, organization_id);
+impl_required_text_command!(
+    UpdateCategoryAttributeCommand,
+    tenant_id,
+    binding_id,
+    organization_id
+);
+impl_required_text_command!(
+    DeleteCategoryAttributeCommand,
+    tenant_id,
+    binding_id,
+    organization_id
+);
 
 /// `CreateMediaCommand` validates the owner pair, the role/owner-kind cross-check, and the snapshot.
 ///

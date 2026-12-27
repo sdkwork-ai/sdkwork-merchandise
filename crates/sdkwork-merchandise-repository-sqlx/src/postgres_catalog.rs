@@ -1642,9 +1642,11 @@ impl PostgresCommerceCatalogStore {
                     .map_err(|error| store_error("failed to repoint category parent", error))?;
 
                 if let Some(previous) = previous_parent {
-                    refresh_leaf_state(&mut transaction, tenant_id, organization_id, previous).await?;
+                    refresh_leaf_state(&mut transaction, tenant_id, organization_id, previous)
+                        .await?;
                 }
-                refresh_leaf_state(&mut transaction, tenant_id, organization_id, new_parent).await?;
+                refresh_leaf_state(&mut transaction, tenant_id, organization_id, new_parent)
+                    .await?;
             }
         }
 
@@ -3071,17 +3073,14 @@ impl PostgresCommerceCatalogStore {
         let organization_id = parse_id("organization_id", &command.organization_id)?;
         let category_id = parse_id("category_id", &command.category_id)?;
         let attribute_id = parse_id("attribute_id", &command.attribute_id)?;
-        let source_category_id = parse_optional_id(
-            "source_category_id",
-            command.source_category_id.as_deref(),
-        )?;
+        let source_category_id =
+            parse_optional_id("source_category_id", command.source_category_id.as_deref())?;
         let id = self.next_id()?;
 
-        let mut transaction = self
-            .pool
-            .begin()
-            .await
-            .map_err(|error| store_error("failed to open category attribute transaction", error))?;
+        let mut transaction =
+            self.pool.begin().await.map_err(|error| {
+                store_error("failed to open category attribute transaction", error)
+            })?;
         ensure_scoped_reference(
             &mut transaction,
             OWNER_CATEGORY_EXISTS_SQL,
