@@ -392,6 +392,7 @@ fn sku_update_keeps_the_reference_price_three_states_apart() {
         actor: ACTOR_ID.to_owned(),
         locale: None,
         tenant_id: TENANT_ID.to_owned(),
+        organization_id: ORGANIZATION_ID.to_owned(),
         sku_id: "400001".to_owned(),
         name: None,
         title: None,
@@ -959,6 +960,7 @@ fn media_commands_own_the_owner_role_pair_and_the_resource_identity() {
     let untouched = UpdateMediaCommand {
         actor: ACTOR_ID.to_owned(),
         tenant_id: TENANT_ID.to_owned(),
+        organization_id: ORGANIZATION_ID.to_owned(),
         // The version the caller read. `validate` does not judge it — it is not a property of the
         // payload — but the command carries it because the repository compares it against the row.
         expected_version: 3,
@@ -986,6 +988,7 @@ fn media_commands_own_the_owner_role_pair_and_the_resource_identity() {
     assert!(DeleteMediaCommand {
         actor: ACTOR_ID.to_owned(),
         tenant_id: TENANT_ID.to_owned(),
+        organization_id: ORGANIZATION_ID.to_owned(),
         expected_version: 3,
         media_id: "1800000000000000001".to_owned(),
     }

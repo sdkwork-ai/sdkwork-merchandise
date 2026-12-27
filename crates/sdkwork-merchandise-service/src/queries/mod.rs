@@ -347,7 +347,7 @@ mod tests {
     fn product_sku_page_size_is_bounded() {
         let error = ProductSkuListQuery::new(
             "tenant-1",
-            None,
+            "0",
             Some("product-1"),
             None,
             Some("active"),

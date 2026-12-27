@@ -1823,12 +1823,11 @@ impl PostgresCommerceCatalogStore {
         let limit = query.page_size.unwrap_or(20).min(200);
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
 
+        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let rows = sqlx::query(LIST_ATTRIBUTES_SQL)
-            .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(tenant_id)
+            .bind(organization_id)
             .bind(query.status.as_deref())
             .bind(limit)
             .bind(offset)
@@ -1837,10 +1836,10 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to list attributes", error))?;
 
         let mut attributes: Vec<AttributeRecord> = rows.iter().map(map_attribute_row).collect();
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
         attach_attribute_locale(
             &self.pool,
             tenant_id,
+            organization_id,
             query.locale.as_deref(),
             &mut attributes,
         )
@@ -1853,9 +1852,11 @@ impl PostgresCommerceCatalogStore {
         query: &AttributeRetrieveQuery,
     ) -> Result<Option<AttributeRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let row = sqlx::query(RETRIEVE_ATTRIBUTE_SQL)
             .bind(tenant_id)
             .bind(parse_id("attribute_id", &query.attribute_id)?)
+            .bind(organization_id)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve attribute", error))?;
@@ -1866,6 +1867,7 @@ impl PostgresCommerceCatalogStore {
                 attach_attribute_locale(
                     &self.pool,
                     tenant_id,
+                    organization_id,
                     query.locale.as_deref(),
                     &mut attributes,
                 )
@@ -1882,10 +1884,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_ATTRIBUTES_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.status.as_deref())
             .fetch_one(&self.pool)
             .await
@@ -1978,6 +1977,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateAttributeCommand,
     ) -> Result<GuardedWrite<AttributeRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let attribute_id = parse_id("attribute_id", &command.attribute_id)?;
 
         let mut transaction =
@@ -1989,6 +1989,7 @@ impl PostgresCommerceCatalogStore {
             &mut transaction,
             LOCK_ATTRIBUTE_SQL,
             tenant_id,
+            organization_id,
             attribute_id,
         )
         .await?
@@ -2031,6 +2032,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(attribute_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
@@ -2073,8 +2075,7 @@ impl PostgresCommerceCatalogStore {
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
         let attribute_id = parse_id("attribute_id", &query.attribute_id)?;
-        let organization_id =
-            parse_optional_id("organization_id", query.organization_id.as_deref())?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
 
         let rows = sqlx::query(LIST_ATTRIBUTE_VALUES_SQL)
             .bind(tenant_id)
@@ -2089,9 +2090,14 @@ impl PostgresCommerceCatalogStore {
 
         let mut values: Vec<AttributeValueRecord> =
             rows.iter().map(map_attribute_value_row).collect();
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
-        attach_attribute_value_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut values)
-            .await?;
+        attach_attribute_value_locale(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            query.locale.as_deref(),
+            &mut values,
+        )
+        .await?;
         Ok(values)
     }
 
@@ -2102,10 +2108,7 @@ impl PostgresCommerceCatalogStore {
         sqlx::query_scalar(COUNT_ATTRIBUTE_VALUES_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
             .bind(parse_id("attribute_id", &query.attribute_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.status.as_deref())
             .fetch_one(&self.pool)
             .await
@@ -2137,6 +2140,7 @@ impl PostgresCommerceCatalogStore {
         let attribute_type: Option<String> = sqlx::query_scalar(ATTRIBUTE_TYPE_SQL)
             .bind(tenant_id)
             .bind(attribute_id)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to read attribute", error))?;
@@ -2206,6 +2210,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateAttributeValueCommand,
     ) -> Result<GuardedWrite<AttributeValueRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let attribute_value_id = parse_id("attribute_value_id", &command.attribute_value_id)?;
 
         let mut transaction =
@@ -2217,6 +2222,7 @@ impl PostgresCommerceCatalogStore {
             &mut transaction,
             LOCK_ATTRIBUTE_VALUE_SQL,
             tenant_id,
+            organization_id,
             attribute_value_id,
         )
         .await?
@@ -2265,6 +2271,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(attribute_value_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
@@ -2307,6 +2314,7 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteAttributeValueCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let attribute_value_id = parse_id("attribute_value_id", &command.attribute_value_id)?;
 
         let mut transaction =
@@ -2317,6 +2325,7 @@ impl PostgresCommerceCatalogStore {
         let in_use: bool = sqlx::query_scalar(VALUE_ON_LIVE_SKU_AXIS_SQL)
             .bind(tenant_id)
             .bind(attribute_value_id)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to check attribute value usage", error))?;
@@ -2330,6 +2339,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(attribute_value_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&mut *transaction)
             .await
@@ -2343,6 +2353,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_ATTRIBUTE_VALUE_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 attribute_value_id,
                 command.expected_version,
                 "attribute value",
@@ -2365,11 +2376,13 @@ impl PostgresCommerceCatalogStore {
         query: &ProductAttributesRetrieveQuery,
     ) -> Result<Vec<SpuAttributeRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let spu_id = parse_id("spu_id", &query.spu_id)?;
 
         let rows = sqlx::query(LIST_SPU_ATTRIBUTES_SQL)
             .bind(tenant_id)
             .bind(spu_id)
+            .bind(organization_id)
             .fetch_all(&self.pool)
             .await
             .map_err(|error| store_error("failed to list product attributes", error))?;
@@ -2389,6 +2402,7 @@ impl PostgresCommerceCatalogStore {
         command: &ReplaceProductAttributesCommand,
     ) -> Result<GuardedWrite<ProductAttributesWrite>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let spu_id = parse_id("spu_id", &command.spu_id)?;
 
         let mut transaction =
@@ -2402,6 +2416,7 @@ impl PostgresCommerceCatalogStore {
         let spu = sqlx::query(SPU_EXISTS_SQL)
             .bind(tenant_id)
             .bind(spu_id)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to read product", error))?;
@@ -2410,6 +2425,9 @@ impl PostgresCommerceCatalogStore {
         };
         let category_id = bigint_cell(&spu, "category_id");
         let spu_organization = bigint_cell(&spu, "organization_id");
+        if spu_organization != organization_id {
+            return Err(CommerceServiceError::not_found("product was not found"));
+        }
         // The row is locked, so the precondition can be answered here before any template read:
         // answering it after the replacement statements would mean building a set the caller's copy
         // does not describe.
@@ -2430,6 +2448,7 @@ impl PostgresCommerceCatalogStore {
                 .bind(tenant_id)
                 .bind(category_id)
                 .bind(attribute_id)
+                .bind(organization_id)
                 .fetch_optional(&mut *transaction)
                 .await
                 .map_err(|error| store_error("failed to read category template", error))?;
@@ -2450,6 +2469,7 @@ impl PostgresCommerceCatalogStore {
             let value_type: Option<String> = sqlx::query_scalar(ATTRIBUTE_TYPE_SQL)
                 .bind(tenant_id)
                 .bind(attribute_id)
+                .bind(organization_id)
                 .fetch_optional(&mut *transaction)
                 .await
                 .map_err(|error| store_error("failed to read attribute", error))?;
@@ -2470,6 +2490,7 @@ impl PostgresCommerceCatalogStore {
                         .bind(tenant_id)
                         .bind(value_id)
                         .bind(attribute_id)
+                        .bind(organization_id)
                         .fetch_optional(&mut *transaction)
                         .await
                         .map_err(|error| store_error("failed to resolve attribute value", error))?;
@@ -2513,6 +2534,7 @@ impl PostgresCommerceCatalogStore {
         sqlx::query(SOFT_DELETE_SPU_ATTRIBUTES_SQL)
             .bind(tenant_id)
             .bind(spu_id)
+            .bind(spu_organization)
             .execute(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to retire product attributes", error))?;
@@ -2543,6 +2565,7 @@ impl PostgresCommerceCatalogStore {
             .bind(spu_id)
             .bind(command.expected_version)
             .bind(&command.actor)
+            .bind(spu_organization)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update product", error))?;
@@ -2560,6 +2583,7 @@ impl PostgresCommerceCatalogStore {
         let attributes = self
             .list_spu_attributes(&ProductAttributesRetrieveQuery {
                 tenant_id: command.tenant_id.clone(),
+                organization_id: command.organization_id.clone(),
                 spu_id: command.spu_id.clone(),
             })
             .await?;
@@ -2581,10 +2605,7 @@ impl PostgresCommerceCatalogStore {
 
         let rows = sqlx::query(LIST_PRICE_LISTS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.currency_code.as_deref())
             .bind(query.market_code.as_deref())
             .bind(query.status.as_deref())
@@ -2605,10 +2626,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_PRICE_LISTS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.currency_code.as_deref())
             .bind(query.market_code.as_deref())
             .bind(query.status.as_deref())
@@ -2657,6 +2675,7 @@ impl PostgresCommerceCatalogStore {
         let row = sqlx::query(RETRIEVE_PRICE_LIST_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
             .bind(parse_id("price_list_id", &query.price_list_id)?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve price list", error))?;
@@ -2675,6 +2694,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdatePriceListCommand,
     ) -> Result<GuardedWrite<PriceListRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("price_list_id", &command.price_list_id)?;
 
         // `name` is NOT NULL and `customer_segment` is nullable, so both follow the
@@ -2686,8 +2706,14 @@ impl PostgresCommerceCatalogStore {
             .begin()
             .await
             .map_err(|error| store_error("failed to open price list transaction", error))?;
-        let Some(current) =
-            lock_live_row(&mut transaction, LOCK_PRICE_LIST_SQL, tenant_id, id).await?
+        let Some(current) = lock_live_row(
+            &mut transaction,
+            LOCK_PRICE_LIST_SQL,
+            tenant_id,
+            organization_id,
+            id,
+        )
+        .await?
         else {
             return Err(CommerceServiceError::not_found("price list was not found"));
         };
@@ -2726,6 +2752,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
@@ -2765,10 +2792,7 @@ impl PostgresCommerceCatalogStore {
         let rows = sqlx::query(LIST_PRICE_LIST_ITEMS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
             .bind(parse_id("price_list_id", &query.price_list_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id("sku_id", query.sku_id.as_deref())?)
             .bind(query.status.as_deref())
             .bind(limit)
@@ -2787,10 +2811,7 @@ impl PostgresCommerceCatalogStore {
         sqlx::query_scalar(COUNT_PRICE_LIST_ITEMS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
             .bind(parse_id("price_list_id", &query.price_list_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id("sku_id", query.sku_id.as_deref())?)
             .bind(query.status.as_deref())
             .fetch_one(&self.pool)
@@ -2824,6 +2845,7 @@ impl PostgresCommerceCatalogStore {
         let list = sqlx::query(PRICE_LIST_CURRENCY_SQL)
             .bind(tenant_id)
             .bind(price_list_id)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to read price list", error))?;
@@ -2840,6 +2862,7 @@ impl PostgresCommerceCatalogStore {
         let sku_exists: bool = sqlx::query_scalar(SKU_EXISTS_SQL)
             .bind(tenant_id)
             .bind(sku_id)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to check sku existence", error))?;
@@ -2883,6 +2906,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdatePriceListItemCommand,
     ) -> Result<GuardedWrite<PriceListItemRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let item_id = parse_id("price_list_item_id", &command.price_list_item_id)?;
 
         let mut transaction =
@@ -2894,6 +2918,7 @@ impl PostgresCommerceCatalogStore {
             &mut transaction,
             LOCK_PRICE_LIST_ITEM_SQL,
             tenant_id,
+            organization_id,
             item_id,
         )
         .await?
@@ -2928,6 +2953,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(item_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
@@ -2950,12 +2976,14 @@ impl PostgresCommerceCatalogStore {
         command: &DeletePriceListItemCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let item_id = parse_id("price_list_item_id", &command.price_list_item_id)?;
 
         let affected = sqlx::query(SOFT_DELETE_PRICE_LIST_ITEM_SQL)
             .bind(tenant_id)
             .bind(item_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&self.pool)
             .await
@@ -2967,6 +2995,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_PRICE_LIST_ITEM_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 item_id,
                 command.expected_version,
                 "price list item",
@@ -2989,10 +3018,7 @@ impl PostgresCommerceCatalogStore {
 
         let rows = sqlx::query(LIST_CATEGORY_ATTRIBUTES_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id(
                 "category_id",
                 query.category_id.as_deref(),
@@ -3017,10 +3043,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_CATEGORY_ATTRIBUTES_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id(
                 "category_id",
                 query.category_id.as_deref(),
@@ -3049,28 +3072,76 @@ impl PostgresCommerceCatalogStore {
         &self,
         command: &CreateCategoryAttributeCommand,
     ) -> Result<CategoryAttributeRecord, CommerceServiceError> {
+        let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
+        let category_id = parse_id("category_id", &command.category_id)?;
+        let attribute_id = parse_id("attribute_id", &command.attribute_id)?;
+        let source_category_id = parse_optional_id(
+            "source_category_id",
+            command.source_category_id.as_deref(),
+        )?;
         let id = self.next_id()?;
+
+        let mut transaction = self
+            .pool
+            .begin()
+            .await
+            .map_err(|error| store_error("failed to open category attribute transaction", error))?;
+        ensure_scoped_reference(
+            &mut transaction,
+            OWNER_CATEGORY_EXISTS_SQL,
+            tenant_id,
+            organization_id,
+            category_id,
+            "category_id",
+            "category",
+        )
+        .await?;
+        ensure_scoped_reference(
+            &mut transaction,
+            ATTRIBUTE_EXISTS_SQL,
+            tenant_id,
+            organization_id,
+            attribute_id,
+            "attribute_id",
+            "attribute",
+        )
+        .await?;
+        if let Some(source_category_id) = source_category_id {
+            ensure_scoped_reference(
+                &mut transaction,
+                OWNER_CATEGORY_EXISTS_SQL,
+                tenant_id,
+                organization_id,
+                source_category_id,
+                "source_category_id",
+                "category",
+            )
+            .await?;
+        }
 
         let row = sqlx::query(INSERT_CATEGORY_ATTRIBUTE_SQL)
             .bind(id)
-            .bind(parse_id("tenant_id", &command.tenant_id)?)
-            .bind(parse_id("organization_id", &command.organization_id)?)
-            .bind(parse_id("category_id", &command.category_id)?)
-            .bind(parse_id("attribute_id", &command.attribute_id)?)
+            .bind(tenant_id)
+            .bind(organization_id)
+            .bind(category_id)
+            .bind(attribute_id)
             .bind(command.role.as_storage_str())
-            .bind(parse_optional_id(
-                "source_category_id",
-                command.source_category_id.as_deref(),
-            )?)
+            .bind(source_category_id)
             .bind(command.required)
             .bind(command.searchable)
             .bind(command.filterable)
             .bind(command.comparable)
             .bind(command.sort_order)
             .bind(&command.actor)
-            .fetch_one(&self.pool)
+            .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to create category attribute", error))?;
+
+        transaction
+            .commit()
+            .await
+            .map_err(|error| store_error("failed to commit category attribute creation", error))?;
 
         Ok(map_category_attribute_row(&row))
     }
@@ -3080,6 +3151,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateCategoryAttributeCommand,
     ) -> Result<GuardedWrite<CategoryAttributeRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("binding_id", &command.binding_id)?;
 
         let row = sqlx::query(UPDATE_CATEGORY_ATTRIBUTE_SQL)
@@ -3093,6 +3165,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&self.pool)
             .await
@@ -3103,6 +3176,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_CATEGORY_ATTRIBUTE_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "category attribute",
@@ -3118,12 +3192,14 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteCategoryAttributeCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("binding_id", &command.binding_id)?;
 
         let affected = sqlx::query(SOFT_DELETE_CATEGORY_ATTRIBUTE_SQL)
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&self.pool)
             .await
@@ -3135,6 +3211,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_CATEGORY_ATTRIBUTE_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "category attribute",
@@ -3155,12 +3232,11 @@ impl PostgresCommerceCatalogStore {
         let limit = query.page_size.unwrap_or(20).min(200);
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
 
+        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let rows = sqlx::query(spu_list_sql(query.sort.as_deref()))
-            .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(tenant_id)
+            .bind(organization_id)
             .bind(query.q.as_deref())
             .bind(parse_optional_id(
                 "category_id",
@@ -3176,9 +3252,15 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to list spus", error))?;
 
         let mut spus: Vec<SpuRecord> = rows.iter().map(map_spu_row).collect();
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
-        attach_spu_attributes(&self.pool, tenant_id, &mut spus).await?;
-        attach_spu_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut spus).await?;
+        attach_spu_attributes(&self.pool, tenant_id, organization_id, &mut spus).await?;
+        attach_spu_locale(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            query.locale.as_deref(),
+            &mut spus,
+        )
+        .await?;
         Ok(spus)
     }
 
@@ -3188,10 +3270,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_SPUS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.q.as_deref())
             .bind(parse_optional_id(
                 "category_id",
@@ -3210,9 +3289,11 @@ impl PostgresCommerceCatalogStore {
         query: &ProductSpuRetrieveQuery,
     ) -> Result<Option<SpuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let row = sqlx::query(RETRIEVE_SPU_SQL)
             .bind(tenant_id)
             .bind(parse_id("spu_id", &query.spu_id)?)
+            .bind(organization_id)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve spu", error))?;
@@ -3220,9 +3301,15 @@ impl PostgresCommerceCatalogStore {
         match row {
             Some(row) => {
                 let mut spus = vec![map_spu_row(&row)];
-                attach_spu_attributes(&self.pool, tenant_id, &mut spus).await?;
-                attach_spu_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut spus)
-                    .await?;
+                attach_spu_attributes(&self.pool, tenant_id, organization_id, &mut spus).await?;
+                attach_spu_locale(
+                    &self.pool,
+                    tenant_id,
+                    organization_id,
+                    query.locale.as_deref(),
+                    &mut spus,
+                )
+                .await?;
                 Ok(spus.pop())
             }
             None => Ok(None),
@@ -3241,6 +3328,7 @@ impl PostgresCommerceCatalogStore {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
         let organization_id = parse_id("organization_id", &command.organization_id)?;
         let category_id = parse_id("category_id", &command.category_id)?;
+        let brand_id = parse_optional_id("brand_id", command.brand_id.as_deref())?;
         let id = self.next_id()?;
 
         let mut transaction = self
@@ -3248,6 +3336,28 @@ impl PostgresCommerceCatalogStore {
             .begin()
             .await
             .map_err(|error| store_error("failed to open spu transaction", error))?;
+        ensure_scoped_reference(
+            &mut transaction,
+            OWNER_CATEGORY_EXISTS_SQL,
+            tenant_id,
+            organization_id,
+            category_id,
+            "category_id",
+            "category",
+        )
+        .await?;
+        if let Some(brand_id) = brand_id {
+            ensure_scoped_reference(
+                &mut transaction,
+                OWNER_BRAND_EXISTS_SQL,
+                tenant_id,
+                organization_id,
+                brand_id,
+                "brand_id",
+                "brand",
+            )
+            .await?;
+        }
 
         let row = sqlx::query(INSERT_SPU_SQL)
             .bind(id)
@@ -3255,7 +3365,7 @@ impl PostgresCommerceCatalogStore {
             .bind(organization_id)
             .bind(&command.spu_no)
             .bind(category_id)
-            .bind(parse_optional_id("brand_id", command.brand_id.as_deref())?)
+            .bind(brand_id)
             .bind(&command.title)
             .bind(command.subtitle.as_deref())
             .bind(command.description.as_deref())
@@ -3342,6 +3452,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateProductSpuCommand,
     ) -> Result<GuardedWrite<SpuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("spu_id", &command.spu_id)?;
 
         // `description` binds twice on purpose: the boolean says whether the caller mentioned it, and
@@ -3362,7 +3473,14 @@ impl PostgresCommerceCatalogStore {
             .begin()
             .await
             .map_err(|error| store_error("failed to open spu transaction", error))?;
-        let Some(current) = lock_live_row(&mut transaction, LOCK_SPU_SQL, tenant_id, id).await?
+        let Some(current) = lock_live_row(
+            &mut transaction,
+            LOCK_SPU_SQL,
+            tenant_id,
+            organization_id,
+            id,
+        )
+        .await?
         else {
             return Err(CommerceServiceError::not_found("product was not found"));
         };
@@ -3374,6 +3492,20 @@ impl PostgresCommerceCatalogStore {
             }));
         }
 
+        let requested_category_id =
+            parse_optional_id("category_id", command.category_id.as_deref())?;
+        if let Some(category_id) = requested_category_id {
+            ensure_scoped_reference(
+                &mut transaction,
+                OWNER_CATEGORY_EXISTS_SQL,
+                tenant_id,
+                organization_id,
+                category_id,
+                "category_id",
+                "category",
+            )
+            .await?;
+        }
         let brand_id = match &command.brand_id {
             Some(decided) => decided
                 .as_deref()
@@ -3383,6 +3515,18 @@ impl PostgresCommerceCatalogStore {
                 .transpose()?,
             None => optional_bigint_cell(&current, "brand_id"),
         };
+        if let Some(brand_id) = brand_id {
+            ensure_scoped_reference(
+                &mut transaction,
+                OWNER_BRAND_EXISTS_SQL,
+                tenant_id,
+                organization_id,
+                brand_id,
+                "brand_id",
+                "brand",
+            )
+            .await?;
+        }
         let model_no = match &command.model_no {
             Some(decided) => decided.as_deref().map(str::trim).map(str::to_owned),
             None => optional_string_cell(&current, "model_no"),
@@ -3409,10 +3553,7 @@ impl PostgresCommerceCatalogStore {
             .bind(command.subtitle.as_deref())
             .bind(command.description.is_some())
             .bind(description)
-            .bind(parse_optional_id(
-                "category_id",
-                command.category_id.as_deref(),
-            )?)
+            .bind(requested_category_id)
             .bind(brand_id)
             .bind(model_no)
             .bind(barcode)
@@ -3424,6 +3565,7 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(&command.actor)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update spu", error))?;
@@ -3446,7 +3588,7 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to commit spu update", error))?;
 
         let mut spus = vec![map_spu_row(&row)];
-        attach_spu_attributes(&self.pool, tenant_id, &mut spus).await?;
+        attach_spu_attributes(&self.pool, tenant_id, organization_id, &mut spus).await?;
         match spus.pop() {
             Some(spu) => Ok(GuardedWrite::Applied(spu)),
             // `attach_spu_attributes` only fills the rows it was handed, so the single-element
@@ -3467,6 +3609,7 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteProductSpuCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("spu_id", &command.spu_id)?;
 
         let mut transaction = self
@@ -3479,6 +3622,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&mut *transaction)
             .await
@@ -3490,6 +3634,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_SPU_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "product",
@@ -3501,6 +3646,8 @@ impl PostgresCommerceCatalogStore {
         sqlx::query(SOFT_DELETE_SPU_SKUS_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(&command.actor)
+            .bind(organization_id)
             .execute(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to delete spu skus", error))?;
@@ -3524,6 +3671,7 @@ impl PostgresCommerceCatalogStore {
         command: &PublishSpuCommand,
     ) -> Result<GuardedWrite<SpuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("spu_id", &command.spu_id)?;
 
         let mut transaction = self
@@ -3535,6 +3683,7 @@ impl PostgresCommerceCatalogStore {
         let live_skus: i64 = sqlx::query_scalar(COUNT_LIVE_SPU_SKUS_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to count spu skus", error))?;
@@ -3548,6 +3697,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
@@ -3558,6 +3708,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_SPU_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "product",
@@ -3572,7 +3723,7 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to commit spu publication", error))?;
 
         let mut spus = vec![map_spu_row(&row)];
-        attach_spu_attributes(&self.pool, tenant_id, &mut spus).await?;
+        attach_spu_attributes(&self.pool, tenant_id, organization_id, &mut spus).await?;
         match spus.pop() {
             Some(spu) => Ok(GuardedWrite::Applied(spu)),
             None => Err(CommerceServiceError::storage(
@@ -3587,12 +3738,14 @@ impl PostgresCommerceCatalogStore {
         command: &ArchiveSpuCommand,
     ) -> Result<GuardedWrite<SpuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("spu_id", &command.spu_id)?;
 
         let row = sqlx::query(ARCHIVE_SPU_SQL)
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&self.pool)
             .await
@@ -3603,6 +3756,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_SPU_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "product",
@@ -3611,7 +3765,7 @@ impl PostgresCommerceCatalogStore {
             .map(GuardedWrite::StaleVersion);
         };
         let mut spus = vec![map_spu_row(&row)];
-        attach_spu_attributes(&self.pool, tenant_id, &mut spus).await?;
+        attach_spu_attributes(&self.pool, tenant_id, organization_id, &mut spus).await?;
         match spus.pop() {
             Some(spu) => Ok(GuardedWrite::Applied(spu)),
             None => Err(CommerceServiceError::storage(
@@ -3635,12 +3789,11 @@ impl PostgresCommerceCatalogStore {
         let limit = query.page_size.unwrap_or(20).min(200);
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
 
+        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let rows = sqlx::query(LIST_SKUS_SQL)
-            .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(tenant_id)
+            .bind(organization_id)
             .bind(parse_optional_id("spu_id", query.spu_id.as_deref())?)
             .bind(query.status.as_deref())
             .bind(parse_optional_id(
@@ -3657,10 +3810,16 @@ impl PostgresCommerceCatalogStore {
             .iter()
             .map(map_sku_row)
             .collect::<Result<Vec<_>, _>>()?;
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
-        attach_sku_axes(&self.pool, tenant_id, &mut skus).await?;
+        attach_sku_axes(&self.pool, tenant_id, organization_id, &mut skus).await?;
         fill_currency_symbols(&self.pool, &mut skus).await?;
-        attach_sku_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut skus).await?;
+        attach_sku_locale(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            query.locale.as_deref(),
+            &mut skus,
+        )
+        .await?;
         Ok(skus)
     }
 
@@ -3670,10 +3829,7 @@ impl PostgresCommerceCatalogStore {
     ) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_SKUS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(parse_optional_id("spu_id", query.spu_id.as_deref())?)
             .bind(query.status.as_deref())
             .bind(parse_optional_id(
@@ -3690,9 +3846,11 @@ impl PostgresCommerceCatalogStore {
         query: &ProductSkuRetrieveQuery,
     ) -> Result<Option<SkuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let row = sqlx::query(RETRIEVE_SKU_SQL)
             .bind(tenant_id)
             .bind(parse_id("sku_id", &query.sku_id)?)
+            .bind(organization_id)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve sku", error))?;
@@ -3703,9 +3861,16 @@ impl PostgresCommerceCatalogStore {
         // The axes are loaded through the same helper the list path uses, so a retrieved SKU and a
         // listed SKU cannot disagree about which positions they occupy.
         let mut skus = vec![map_sku_row(row)?];
-        attach_sku_axes(&self.pool, tenant_id, &mut skus).await?;
+        attach_sku_axes(&self.pool, tenant_id, organization_id, &mut skus).await?;
         fill_currency_symbols(&self.pool, &mut skus).await?;
-        attach_sku_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut skus).await?;
+        attach_sku_locale(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            query.locale.as_deref(),
+            &mut skus,
+        )
+        .await?;
         let sku = skus.swap_remove(0);
         Ok(Some(sku))
     }
@@ -3739,6 +3904,7 @@ impl PostgresCommerceCatalogStore {
         let axes = resolve_sku_axes(
             &mut transaction,
             tenant_id,
+            organization_id,
             spu_id,
             &command.attribute_value_ids,
         )
@@ -3747,6 +3913,7 @@ impl PostgresCommerceCatalogStore {
         ensure_variant_available(
             &mut transaction,
             tenant_id,
+            organization_id,
             spu_id,
             &variant_signature,
             None,
@@ -3843,6 +4010,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateProductSkuCommand,
     ) -> Result<GuardedWrite<SkuRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("sku_id", &command.sku_id)?;
 
         let mut transaction = self
@@ -3854,6 +4022,7 @@ impl PostgresCommerceCatalogStore {
         let current = sqlx::query(LOCK_SKU_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to load sku for update", error))?
@@ -3904,9 +4073,12 @@ impl PostgresCommerceCatalogStore {
         let sku_no: String = current
             .try_get("sku_no")
             .map_err(|error| store_error("failed to read sku number", error))?;
-        let organization_id: i64 = current
+        let row_organization_id: i64 = current
             .try_get("organization_id")
             .map_err(|error| store_error("failed to read sku organization", error))?;
+        if row_organization_id != organization_id {
+            return Err(CommerceServiceError::not_found("sku was not found"));
+        }
 
         let effective_currency = command
             .currency_code
@@ -4015,14 +4187,29 @@ impl PostgresCommerceCatalogStore {
         // `None` keeps the stored axes, `Some(vec![])` clears them, anything else replaces them.
         let mut replaced_axes: Option<Vec<SkuAxisRecord>> = None;
         if let Some(value_ids) = command.attribute_value_ids.as_deref() {
-            let axes = resolve_sku_axes(&mut transaction, tenant_id, spu_id, value_ids).await?;
+            let axes = resolve_sku_axes(
+                &mut transaction,
+                tenant_id,
+                organization_id,
+                spu_id,
+                value_ids,
+            )
+            .await?;
             let signature = build_variant_signature(&sku_no, &axes)?;
-            ensure_variant_available(&mut transaction, tenant_id, spu_id, &signature, Some(id))
-                .await?;
+            ensure_variant_available(
+                &mut transaction,
+                tenant_id,
+                organization_id,
+                spu_id,
+                &signature,
+                Some(id),
+            )
+            .await?;
 
             sqlx::query(SOFT_DELETE_SKU_AXES_SQL)
                 .bind(tenant_id)
                 .bind(id)
+                .bind(organization_id)
                 .execute(&mut *transaction)
                 .await
                 .map_err(|error| store_error("failed to retire sku axes", error))?;
@@ -4041,6 +4228,7 @@ impl PostgresCommerceCatalogStore {
                 .bind(&signature)
                 .bind(tenant_id)
                 .bind(id)
+                .bind(organization_id)
                 .execute(&mut *transaction)
                 .await
                 .map_err(|error| store_error("failed to update sku variant signature", error))?;
@@ -4085,11 +4273,12 @@ impl PostgresCommerceCatalogStore {
             )
             .bind(command.inventory_policy.map(|value| value.as_storage_str()))
             .bind(command.status.map(|value| value.as_storage_str()))
+            .bind(command.metadata.as_ref())
+            .bind(&command.actor)
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
-            .bind(&command.actor)
-            .bind(command.metadata.as_ref())
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update sku", error))?;
@@ -4101,6 +4290,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_SKU_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "sku",
@@ -4111,7 +4301,6 @@ impl PostgresCommerceCatalogStore {
 
         if !crate::postgres_translations::is_default_locale(command.locale.as_deref()) {
             let locale = command.locale.as_deref().unwrap_or_default().trim();
-            let organization_id = bigint_cell(&row, "organization_id");
             for field in [
                 ("name", command.name.as_deref().map(str::trim)),
                 ("title", command.title.as_deref().map(str::trim)),
@@ -4148,7 +4337,7 @@ impl PostgresCommerceCatalogStore {
             Some(axes) => sku.attribute_values = axes,
             None => {
                 let mut skus = vec![sku];
-                attach_sku_axes(&self.pool, tenant_id, &mut skus).await?;
+                attach_sku_axes(&self.pool, tenant_id, organization_id, &mut skus).await?;
                 sku = skus.swap_remove(0);
             }
         }
@@ -4160,12 +4349,14 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteProductSkuCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("sku_id", &command.sku_id)?;
 
         let affected = sqlx::query(SOFT_DELETE_SKU_SQL)
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&self.pool)
             .await
@@ -4177,6 +4368,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_SKU_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "sku",
@@ -4198,10 +4390,7 @@ impl PostgresCommerceCatalogStore {
 
         let rows = sqlx::query(LIST_MEDIA_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.owner_type.as_deref())
             .bind(parse_optional_id("owner_id", query.owner_id.as_deref())?)
             .bind(query.media_role.as_deref())
@@ -4218,10 +4407,7 @@ impl PostgresCommerceCatalogStore {
     pub async fn count_media(&self, query: &MediaListQuery) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_MEDIA_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.owner_type.as_deref())
             .bind(parse_optional_id("owner_id", query.owner_id.as_deref())?)
             .bind(query.media_role.as_deref())
@@ -4257,7 +4443,14 @@ impl PostgresCommerceCatalogStore {
             .await
             .map_err(|error| store_error("failed to open media transaction", error))?;
 
-        ensure_media_owner(&mut transaction, tenant_id, command.owner_type, owner_id).await?;
+        ensure_media_owner(
+            &mut transaction,
+            tenant_id,
+            organization_id,
+            command.owner_type,
+            owner_id,
+        )
+        .await?;
 
         let row = sqlx::query(INSERT_MEDIA_SQL)
             .bind(id)
@@ -4294,6 +4487,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateMediaCommand,
     ) -> Result<GuardedWrite<MediaRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("media_id", &command.media_id)?;
         let replacement_resource = command.media_resource_id()?;
 
@@ -4306,6 +4500,7 @@ impl PostgresCommerceCatalogStore {
         let owner_type_raw: String = sqlx::query_scalar(LOCK_MEDIA_SQL)
             .bind(tenant_id)
             .bind(id)
+            .bind(organization_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to load media for update", error))?
@@ -4333,6 +4528,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
@@ -4343,6 +4539,7 @@ impl PostgresCommerceCatalogStore {
                 &mut *transaction,
                 PROBE_MEDIA_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "media",
@@ -4364,12 +4561,14 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteMediaCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let id = parse_id("media_id", &command.media_id)?;
 
         let affected = sqlx::query(SOFT_DELETE_MEDIA_SQL)
             .bind(tenant_id)
             .bind(id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&self.pool)
             .await
@@ -4381,6 +4580,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_MEDIA_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 id,
                 command.expected_version,
                 "media",
@@ -4399,12 +4599,11 @@ impl PostgresCommerceCatalogStore {
         let limit = query.page_size.unwrap_or(20).min(200);
         let offset = (query.page.unwrap_or(1) - 1).max(0) * limit;
 
+        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let rows = sqlx::query(LIST_BRANDS_SQL)
-            .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(tenant_id)
+            .bind(organization_id)
             .bind(query.status.as_deref())
             .bind(limit)
             .bind(offset)
@@ -4413,18 +4612,21 @@ impl PostgresCommerceCatalogStore {
             .map_err(|error| store_error("failed to list brands", error))?;
 
         let mut brands: Vec<BrandRecord> = rows.iter().map(map_brand_row).collect();
-        let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
-        attach_brand_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut brands).await?;
+        attach_brand_locale(
+            &self.pool,
+            tenant_id,
+            organization_id,
+            query.locale.as_deref(),
+            &mut brands,
+        )
+        .await?;
         Ok(brands)
     }
 
     pub async fn count_brands(&self, query: &BrandListQuery) -> Result<i64, CommerceServiceError> {
         sqlx::query_scalar(COUNT_BRANDS_SQL)
             .bind(parse_id("tenant_id", &query.tenant_id)?)
-            .bind(parse_optional_id(
-                "organization_id",
-                query.organization_id.as_deref(),
-            )?)
+            .bind(parse_id("organization_id", &query.organization_id)?)
             .bind(query.status.as_deref())
             .fetch_one(&self.pool)
             .await
@@ -4436,9 +4638,11 @@ impl PostgresCommerceCatalogStore {
         query: &BrandRetrieveQuery,
     ) -> Result<Option<BrandRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &query.tenant_id)?;
+        let organization_id = parse_id("organization_id", &query.organization_id)?;
         let row = sqlx::query(RETRIEVE_BRAND_SQL)
             .bind(tenant_id)
             .bind(parse_id("brand_id", &query.brand_id)?)
+            .bind(organization_id)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to retrieve brand", error))?;
@@ -4446,8 +4650,14 @@ impl PostgresCommerceCatalogStore {
         match row {
             Some(row) => {
                 let mut brands = vec![map_brand_row(&row)];
-                attach_brand_locale(&self.pool, tenant_id, query.locale.as_deref(), &mut brands)
-                    .await?;
+                attach_brand_locale(
+                    &self.pool,
+                    tenant_id,
+                    organization_id,
+                    query.locale.as_deref(),
+                    &mut brands,
+                )
+                .await?;
                 Ok(brands.pop())
             }
             None => Ok(None),
@@ -4540,6 +4750,7 @@ impl PostgresCommerceCatalogStore {
         command: &UpdateBrandCommand,
     ) -> Result<GuardedWrite<BrandRecord>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let brand_id = parse_id("brand_id", &command.brand_id)?;
 
         let mut transaction = self
@@ -4548,8 +4759,14 @@ impl PostgresCommerceCatalogStore {
             .await
             .map_err(|error| store_error("failed to open brand update transaction", error))?;
 
-        let Some(current) =
-            lock_live_row(&mut transaction, LOCK_BRAND_SQL, tenant_id, brand_id).await?
+        let Some(current) = lock_live_row(
+            &mut transaction,
+            LOCK_BRAND_SQL,
+            tenant_id,
+            organization_id,
+            brand_id,
+        )
+        .await?
         else {
             return Err(CommerceServiceError::not_found("brand was not found"));
         };
@@ -4590,6 +4807,7 @@ impl PostgresCommerceCatalogStore {
             .bind(tenant_id)
             .bind(brand_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update brand", error))?;
@@ -4654,12 +4872,14 @@ impl PostgresCommerceCatalogStore {
         command: &DeleteBrandCommand,
     ) -> Result<GuardedWrite<()>, CommerceServiceError> {
         let tenant_id = parse_id("tenant_id", &command.tenant_id)?;
+        let organization_id = parse_id("organization_id", &command.organization_id)?;
         let brand_id = parse_id("brand_id", &command.brand_id)?;
 
         let affected = sqlx::query(SOFT_DELETE_BRAND_SQL)
             .bind(tenant_id)
             .bind(brand_id)
             .bind(command.expected_version)
+            .bind(organization_id)
             .bind(&command.actor)
             .execute(&self.pool)
             .await
@@ -4671,6 +4891,7 @@ impl PostgresCommerceCatalogStore {
                 &self.pool,
                 PROBE_BRAND_VERSION_SQL,
                 tenant_id,
+                organization_id,
                 brand_id,
                 command.expected_version,
                 "brand",
@@ -4696,11 +4917,13 @@ struct LockedCategory {
 async fn lock_category(
     transaction: &mut Transaction<'_, Postgres>,
     tenant_id: i64,
+    organization_id: i64,
     id: i64,
 ) -> Result<LockedCategory, CommerceServiceError> {
     let row = sqlx::query(LOCK_CATEGORY_SQL)
         .bind(tenant_id)
         .bind(id)
+        .bind(organization_id)
         .fetch_optional(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to lock category", error))?
@@ -4731,11 +4954,13 @@ async fn lock_category(
 async fn refresh_leaf_state(
     transaction: &mut Transaction<'_, Postgres>,
     tenant_id: i64,
+    organization_id: i64,
     id: i64,
 ) -> Result<(), CommerceServiceError> {
     sqlx::query(REFRESH_CATEGORY_LEAF_SQL)
         .bind(tenant_id)
         .bind(id)
+        .bind(organization_id)
         .execute(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to refresh category leaf state", error))?;
@@ -4858,12 +5083,14 @@ fn ensure_sale_not_above_list(
 async fn resolve_sku_axes(
     transaction: &mut Transaction<'_, Postgres>,
     tenant_id: i64,
+    organization_id: i64,
     spu_id: i64,
     value_ids: &[String],
 ) -> Result<Vec<SkuAxisRecord>, CommerceServiceError> {
     let category_id: i64 = sqlx::query_scalar(SPU_CATEGORY_SQL)
         .bind(tenant_id)
         .bind(spu_id)
+        .bind(organization_id)
         .fetch_optional(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to load the product's category", error))?
@@ -4872,6 +5099,7 @@ async fn resolve_sku_axes(
     let declared: Vec<i64> = sqlx::query_scalar(CATEGORY_ACTIVE_SALES_AXES_SQL)
         .bind(tenant_id)
         .bind(category_id)
+        .bind(organization_id)
         .fetch_all(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to load the category's sales axes", error))?;
@@ -4895,6 +5123,7 @@ async fn resolve_sku_axes(
     let rows = sqlx::query(RESOLVE_AXIS_VALUES_SQL)
         .bind(tenant_id)
         .bind(&requested)
+        .bind(organization_id)
         .fetch_all(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to resolve the submitted axis values", error))?;
@@ -5015,6 +5244,7 @@ fn build_variant_signature(
 async fn ensure_variant_available(
     transaction: &mut Transaction<'_, Postgres>,
     tenant_id: i64,
+    organization_id: i64,
     spu_id: i64,
     variant_signature: &str,
     exclude_id: Option<i64>,
@@ -5024,6 +5254,7 @@ async fn ensure_variant_available(
         .bind(spu_id)
         .bind(variant_signature)
         .bind(exclude_id)
+        .bind(organization_id)
         .fetch_one(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to check the variant signature", error))?;
@@ -5065,6 +5296,7 @@ async fn write_sku_axes(
 async fn attach_sku_axes(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     skus: &mut [SkuRecord],
 ) -> Result<(), CommerceServiceError> {
     if skus.is_empty() {
@@ -5075,6 +5307,7 @@ async fn attach_sku_axes(
     let rows = sqlx::query(LIST_SKU_AXES_SQL)
         .bind(tenant_id)
         .bind(&sku_ids)
+        .bind(organization_id)
         .fetch_all(pool)
         .await
         .map_err(|error| store_error("failed to load sku axes", error))?;
@@ -5106,6 +5339,7 @@ struct ResolvedSpuAttribute {
 async fn attach_spu_attributes(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     spus: &mut [SpuRecord],
 ) -> Result<(), CommerceServiceError> {
     if spus.is_empty() {
@@ -5116,6 +5350,7 @@ async fn attach_spu_attributes(
     let rows = sqlx::query(LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL)
         .bind(tenant_id)
         .bind(&spu_ids)
+        .bind(organization_id)
         .fetch_all(pool)
         .await
         .map_err(|error| store_error("failed to load product attributes", error))?;
@@ -5220,6 +5455,7 @@ async fn load_currency_symbols(
 async fn attach_category_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     categories: &mut [CategoryRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5232,6 +5468,7 @@ async fn attach_category_locale(
         pool,
         crate::postgres_translations::LOAD_CATEGORY_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5250,6 +5487,7 @@ async fn attach_category_locale(
 async fn attach_attribute_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     attributes: &mut [AttributeRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5262,6 +5500,7 @@ async fn attach_attribute_locale(
         pool,
         crate::postgres_translations::LOAD_ATTRIBUTE_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5280,6 +5519,7 @@ async fn attach_attribute_locale(
 async fn attach_attribute_value_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     values: &mut [AttributeValueRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5292,6 +5532,7 @@ async fn attach_attribute_value_locale(
         pool,
         crate::postgres_translations::LOAD_ATTRIBUTE_VALUE_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5310,6 +5551,7 @@ async fn attach_attribute_value_locale(
 async fn attach_spu_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     spus: &mut [SpuRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5322,6 +5564,7 @@ async fn attach_spu_locale(
         pool,
         crate::postgres_translations::LOAD_SPU_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5344,6 +5587,7 @@ async fn attach_spu_locale(
 async fn attach_sku_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     skus: &mut [SkuRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5356,6 +5600,7 @@ async fn attach_sku_locale(
         pool,
         crate::postgres_translations::LOAD_SKU_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5376,6 +5621,7 @@ async fn attach_sku_locale(
 async fn attach_brand_locale(
     pool: &PgPool,
     tenant_id: i64,
+    organization_id: i64,
     locale: Option<&str>,
     brands: &mut [BrandRecord],
 ) -> Result<(), CommerceServiceError> {
@@ -5388,6 +5634,7 @@ async fn attach_brand_locale(
         pool,
         crate::postgres_translations::LOAD_BRAND_OVERRIDES_SQL,
         tenant_id,
+        organization_id,
         locale,
         &ids,
     )
@@ -5414,11 +5661,13 @@ async fn lock_live_row(
     transaction: &mut Transaction<'_, Postgres>,
     select_sql: &'static str,
     tenant_id: i64,
+    organization_id: i64,
     id: i64,
 ) -> Result<Option<sqlx::postgres::PgRow>, CommerceServiceError> {
     sqlx::query(select_sql)
         .bind(tenant_id)
         .bind(id)
+        .bind(organization_id)
         .fetch_optional(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to lock the row a guarded write targets", error))
@@ -5438,9 +5687,34 @@ async fn lock_live_row(
 /// points at one of five tables", and five nullable FK columns would let one row claim two owners
 /// and force every read to guess which one is live. Verifying the owner against the table its
 /// `owner_type` names is therefore the only place this constraint exists.
+async fn ensure_scoped_reference(
+    transaction: &mut Transaction<'_, Postgres>,
+    statement: &'static str,
+    tenant_id: i64,
+    organization_id: i64,
+    target_id: i64,
+    field: &str,
+    kind: &str,
+) -> Result<(), CommerceServiceError> {
+    let exists: bool = sqlx::query_scalar(statement)
+        .bind(tenant_id)
+        .bind(target_id)
+        .bind(organization_id)
+        .fetch_one(&mut **transaction)
+        .await
+        .map_err(|error| store_error("failed to verify a referenced catalog record", error))?;
+    if !exists {
+        return Err(CommerceServiceError::validation(format!(
+            "{field} '{target_id}' is not a live {kind} of this organization"
+        )));
+    }
+    Ok(())
+}
+
 async fn ensure_media_owner(
     transaction: &mut Transaction<'_, Postgres>,
     tenant_id: i64,
+    organization_id: i64,
     owner_type: MediaOwnerType,
     owner_id: i64,
 ) -> Result<(), CommerceServiceError> {
@@ -5455,6 +5729,7 @@ async fn ensure_media_owner(
     let exists: bool = sqlx::query_scalar(statement)
         .bind(tenant_id)
         .bind(owner_id)
+        .bind(organization_id)
         .fetch_one(&mut **transaction)
         .await
         .map_err(|error| store_error("failed to verify the media owner", error))?;
@@ -5834,6 +6109,7 @@ async fn classify_guarded_miss(
     executor: impl sqlx::Executor<'_, Database = Postgres>,
     probe_sql: &'static str,
     tenant_id: i64,
+    organization_id: i64,
     id: i64,
     expected_version: i64,
     subject: &str,
@@ -5841,6 +6117,7 @@ async fn classify_guarded_miss(
     let current: Option<i64> = sqlx::query_scalar(probe_sql)
         .bind(tenant_id)
         .bind(id)
+        .bind(organization_id)
         .fetch_optional(executor)
         .await
         .map_err(|error| store_error("failed to resolve a guarded write", error))?;
