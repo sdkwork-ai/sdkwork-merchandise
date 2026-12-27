@@ -6,115 +6,226 @@
       "table_name": "commerce_product_spu",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_sku",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_category",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_attribute",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_attribute_value",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_price_list",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_currency",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "platform-global",
+      "owner_columns": [],
+      "access_gate": "global-reference"
     },
     {
       "table_name": "commerce_product_category_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_attribute_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_attribute_value_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_category_attribute",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_spu_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_spu_attribute",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_sku_attribute",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_sku_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_media",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_price_list_item",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_brand",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     },
     {
       "table_name": "commerce_product_brand_translation",
       "owner": "merchandise-platform",
       "compliance_level": "L2",
-      "lifecycle_status": "active"
+      "lifecycle_status": "active",
+      "scope": "organization-scoped",
+      "owner_columns": [
+        "tenant_id",
+        "organization_id"
+      ],
+      "access_gate": "exact-organization-scope"
     }
   ]
 }

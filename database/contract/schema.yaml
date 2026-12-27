@@ -12,54 +12,117 @@ tables:
   - name: commerce_product_spu
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_sku
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_category
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_attribute
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_attribute_value
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_price_list
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_currency
     lifecycle_status: active
     owner: merchandise-platform
+    scope: platform-global
+    owner_columns: []
+    access_gate: global-reference
   - name: commerce_product_category_translation
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_attribute_translation
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_attribute_value_translation
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_category_attribute
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_spu_translation
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_spu_attribute
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_sku_attribute
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_sku_translation
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_product_media
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
   - name: commerce_price_list_item
     lifecycle_status: active
     owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
+  - name: commerce_product_brand
+    lifecycle_status: active
+    owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
+  - name: commerce_product_brand_translation
+    lifecycle_status: active
+    owner: merchandise-platform
+    scope: organization-scoped
+    owner_columns: [tenant_id, organization_id]
+    access_gate: exact-organization-scope
 
 # Reserved seed id blocks (DATABASE_SPEC section 6.4): deterministic ids far
 # below any snowflake allocation so runtime ids can never collide. Declared here

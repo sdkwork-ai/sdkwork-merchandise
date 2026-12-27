@@ -135,7 +135,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_category (
 
 -- Business key: a category number is unique per tenant while live.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_category_tenant_no
-    ON commerce_product_category (tenant_id, category_no)
+    ON commerce_product_category (tenant_id, organization_id, category_no)
     WHERE deleted_at IS NULL;
 
 -- Front-of-site children listing and keyset pagination.
@@ -181,7 +181,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_category_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_category_translation
-    ON commerce_product_category_translation (category_id, locale, field_name);
+    ON commerce_product_category_translation (tenant_id, organization_id, category_id, locale, field_name);
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_category_translation_lookup
     ON commerce_product_category_translation (tenant_id, locale, category_id);
@@ -227,7 +227,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_attribute (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_attribute_tenant_no
-    ON commerce_product_attribute (tenant_id, attribute_no)
+    ON commerce_product_attribute (tenant_id, organization_id, attribute_no)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_attribute_tenant_status_sort
@@ -257,7 +257,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_attribute_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_attribute_translation
-    ON commerce_product_attribute_translation (attribute_id, locale, field_name);
+    ON commerce_product_attribute_translation (tenant_id, organization_id, attribute_id, locale, field_name);
 
 CREATE TABLE IF NOT EXISTS commerce_product_attribute_value (
     id BIGINT NOT NULL,
@@ -289,7 +289,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_attribute_value (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_attribute_value_tenant_attr_code
-    ON commerce_product_attribute_value (tenant_id, attribute_id, value_code)
+    ON commerce_product_attribute_value (tenant_id, organization_id, attribute_id, value_code)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_attribute_value_attribute_sort
@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_attribute_value_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_attribute_value_translation
-    ON commerce_product_attribute_value_translation (attribute_value_id, locale, field_name);
+    ON commerce_product_attribute_value_translation (tenant_id, organization_id, attribute_value_id, locale, field_name);
 
 -- ---------------------------------------------------------------------------
 -- commerce_product_category_attribute  (the category attribute template)
@@ -370,7 +370,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_category_attribute (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_category_attribute_binding
-    ON commerce_product_category_attribute (tenant_id, category_id, attribute_id)
+    ON commerce_product_category_attribute (tenant_id, organization_id, category_id, attribute_id)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_category_attribute_role
@@ -439,11 +439,11 @@ CREATE TABLE IF NOT EXISTS commerce_product_spu (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_spu_tenant_no
-    ON commerce_product_spu (tenant_id, spu_no)
+    ON commerce_product_spu (tenant_id, organization_id, spu_no)
     WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_spu_tenant_barcode
-    ON commerce_product_spu (tenant_id, barcode)
+    ON commerce_product_spu (tenant_id, organization_id, barcode)
     WHERE deleted_at IS NULL AND barcode IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_spu_tenant_status_updated
@@ -486,7 +486,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_spu_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_spu_translation
-    ON commerce_product_spu_translation (spu_id, locale, field_name);
+    ON commerce_product_spu_translation (tenant_id, organization_id, spu_id, locale, field_name);
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_spu_translation_lookup
     ON commerce_product_spu_translation (tenant_id, locale, spu_id);
@@ -526,7 +526,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_spu_attribute (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_spu_attribute_value
-    ON commerce_product_spu_attribute (tenant_id, spu_id, attribute_id)
+    ON commerce_product_spu_attribute (tenant_id, organization_id, spu_id, attribute_id)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_spu_attribute_role
@@ -657,16 +657,16 @@ CREATE TABLE IF NOT EXISTS commerce_product_sku (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_sku_tenant_no
-    ON commerce_product_sku (tenant_id, sku_no)
+    ON commerce_product_sku (tenant_id, organization_id, sku_no)
     WHERE deleted_at IS NULL;
 
 -- The SPU/SKU invariant: one live SKU per sales-axis combination per SPU.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_sku_variant
-    ON commerce_product_sku (tenant_id, spu_id, variant_signature)
+    ON commerce_product_sku (tenant_id, organization_id, spu_id, variant_signature)
     WHERE deleted_at IS NULL;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_sku_tenant_barcode
-    ON commerce_product_sku (tenant_id, barcode)
+    ON commerce_product_sku (tenant_id, organization_id, barcode)
     WHERE deleted_at IS NULL AND barcode IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_spu_sales
@@ -704,7 +704,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_sku_attribute (
 
 -- One value per sales axis per SKU.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_sku_attribute_axis
-    ON commerce_product_sku_attribute (tenant_id, sku_id, attribute_id)
+    ON commerce_product_sku_attribute (tenant_id, organization_id, sku_id, attribute_id)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_attribute_attribute
@@ -741,7 +741,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_sku_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_sku_translation
-    ON commerce_product_sku_translation (sku_id, locale, field_name);
+    ON commerce_product_sku_translation (tenant_id, organization_id, sku_id, locale, field_name);
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_sku_translation_lookup
     ON commerce_product_sku_translation (tenant_id, locale, sku_id);
@@ -785,7 +785,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_media (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_media_slot
-    ON commerce_product_media (tenant_id, owner_type, owner_id, media_role, sort_order)
+    ON commerce_product_media (tenant_id, organization_id, owner_type, owner_id, media_role, sort_order)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_media_owner
@@ -794,7 +794,7 @@ CREATE INDEX IF NOT EXISTS idx_commerce_product_media_owner
 
 -- At most one primary image per owner.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_media_main_image
-    ON commerce_product_media (tenant_id, owner_type, owner_id)
+    ON commerce_product_media (tenant_id, organization_id, owner_type, owner_id)
     WHERE deleted_at IS NULL AND media_role = 'main_image';
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_media_tenant_resource
@@ -844,7 +844,7 @@ CREATE TABLE IF NOT EXISTS commerce_price_list (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_price_list_tenant_no
-    ON commerce_price_list (tenant_id, price_list_no)
+    ON commerce_price_list (tenant_id, organization_id, price_list_no)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_price_list_resolution
@@ -894,7 +894,7 @@ CREATE TABLE IF NOT EXISTS commerce_price_list_item (
 
 -- One live price per list x SKU x quantity tier.
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_price_list_item_tier
-    ON commerce_price_list_item (tenant_id, price_list_id, sku_id, min_quantity)
+    ON commerce_price_list_item (tenant_id, organization_id, price_list_id, sku_id, min_quantity)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_price_list_item_resolution
@@ -939,7 +939,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_brand (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_brand_tenant_no
-    ON commerce_product_brand (tenant_id, brand_no)
+    ON commerce_product_brand (tenant_id, organization_id, brand_no)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_brand_tenant_status_sort
@@ -969,7 +969,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_brand_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_brand_translation
-    ON commerce_product_brand_translation (brand_id, locale, field_name);
+    ON commerce_product_brand_translation (tenant_id, organization_id, brand_id, locale, field_name);
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_brand_translation_lookup
     ON commerce_product_brand_translation (tenant_id, locale, brand_id);
@@ -1036,7 +1036,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_brand (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_brand_tenant_no
-    ON commerce_product_brand (tenant_id, brand_no)
+    ON commerce_product_brand (tenant_id, organization_id, brand_no)
     WHERE deleted_at IS NULL;
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_brand_tenant_status_sort
@@ -1066,7 +1066,7 @@ CREATE TABLE IF NOT EXISTS commerce_product_brand_translation (
 );
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_brand_translation
-    ON commerce_product_brand_translation (brand_id, locale, field_name);
+    ON commerce_product_brand_translation (tenant_id, organization_id, brand_id, locale, field_name);
 
 CREATE INDEX IF NOT EXISTS idx_commerce_product_brand_translation_lookup
     ON commerce_product_brand_translation (tenant_id, locale, brand_id);

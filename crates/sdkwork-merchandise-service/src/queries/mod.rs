@@ -341,7 +341,7 @@ fn optional_text(value: Option<&str>) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::ProductSkuListQuery;
+    use super::{CategoryRetrieveQuery, ProductSkuListQuery, ProductSpuRetrieveQuery};
 
     #[test]
     fn product_sku_page_size_is_bounded() {
@@ -358,6 +358,21 @@ mod tests {
         .unwrap_err();
 
         assert_eq!(error.message(), "page_size must be between 1 and 200");
+    }
+
+    #[test]
+    fn organization_scope_is_required_on_list_and_retrieve_queries() {
+        let error = CategoryRetrieveQuery::new("tenant-1", "   ", "1000", None).unwrap_err();
+        assert_eq!(error.message(), "organization_id is required");
+
+        let error = ProductSpuRetrieveQuery::new("tenant-1", "", "1500", None).unwrap_err();
+        assert_eq!(error.message(), "organization_id is required");
+
+        let error = ProductSkuListQuery::new(
+            "tenant-1", " ", None, None, None, None, None, None,
+        )
+        .unwrap_err();
+        assert_eq!(error.message(), "organization_id is required");
     }
 }
 

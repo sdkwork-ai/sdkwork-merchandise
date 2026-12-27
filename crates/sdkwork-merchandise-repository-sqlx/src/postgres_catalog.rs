@@ -1681,7 +1681,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update category", error))?;
@@ -2033,7 +2032,6 @@ impl PostgresCommerceCatalogStore {
             .bind(attribute_id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update attribute", error))?;
@@ -2272,7 +2270,6 @@ impl PostgresCommerceCatalogStore {
             .bind(attribute_value_id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update attribute value", error))?;
@@ -2753,7 +2750,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update price list", error))?;
@@ -2954,7 +2950,6 @@ impl PostgresCommerceCatalogStore {
             .bind(item_id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_one(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update price list item", error))?;
@@ -3166,7 +3161,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to update category attribute", error))?;
@@ -3698,7 +3692,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to publish spu", error))?;
@@ -3746,7 +3739,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&self.pool)
             .await
             .map_err(|error| store_error("failed to archive spu", error))?;
@@ -4529,7 +4521,6 @@ impl PostgresCommerceCatalogStore {
             .bind(id)
             .bind(command.expected_version)
             .bind(organization_id)
-            .bind(&command.actor)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(|error| store_error("failed to update media", error))?;
@@ -6380,6 +6371,199 @@ mod list_pagination_placeholder_tests {
             assert_eq!(limit, 8, "status filter stays on $7, LIMIT moves to $8");
             assert_eq!(offset, 9, "OFFSET follows the bind order at $9");
             assert!(sql.contains("commerce_product_spu.status = $7"));
+        }
+    }
+}
+
+#[cfg(test)]
+mod organization_scope_sql_tests {
+    //! Catalog ownership regression gate: every by-id catalog statement binds the
+    //! resolved organization scope, and parent/child joins preserve the owner pair.
+    //!
+    //! The SQL is static `&'static str`, so a source-level guard is the direct check
+    //! that no single-row retrieve, lock, update, delete, probe, or parent-existence
+    //! lookup regresses to tenant-only keying (DATABASE_SPEC section 16.2/16.5).
+
+    use super::*;
+
+    #[test]
+    fn by_id_and_child_catalog_sql_filter_organization_id() {
+        let statements: &[(&str, &str)] = &[
+            ("RETRIEVE_CATEGORY_SQL", RETRIEVE_CATEGORY_SQL),
+            ("LOCK_CATEGORY_SQL", LOCK_CATEGORY_SQL),
+            ("REFRESH_CATEGORY_LEAF_SQL", REFRESH_CATEGORY_LEAF_SQL),
+            ("MOVE_CATEGORY_SUBTREE_SQL", MOVE_CATEGORY_SUBTREE_SQL),
+            ("REPOINT_CATEGORY_PARENT_SQL", REPOINT_CATEGORY_PARENT_SQL),
+            ("UPDATE_CATEGORY_SQL", UPDATE_CATEGORY_SQL),
+            ("COUNT_LIVE_CHILDREN_SQL", COUNT_LIVE_CHILDREN_SQL),
+            (
+                "COUNT_LIVE_CATEGORY_PRODUCTS_SQL",
+                COUNT_LIVE_CATEGORY_PRODUCTS_SQL,
+            ),
+            ("SOFT_DELETE_CATEGORY_SQL", SOFT_DELETE_CATEGORY_SQL),
+            ("PROBE_CATEGORY_VERSION_SQL", PROBE_CATEGORY_VERSION_SQL),
+            ("RETRIEVE_ATTRIBUTE_SQL", RETRIEVE_ATTRIBUTE_SQL),
+            ("LOCK_ATTRIBUTE_SQL", LOCK_ATTRIBUTE_SQL),
+            ("UPDATE_ATTRIBUTE_SQL", UPDATE_ATTRIBUTE_SQL),
+            ("ATTRIBUTE_TYPE_SQL", ATTRIBUTE_TYPE_SQL),
+            ("INSERT_ATTRIBUTE_VALUE_SQL", INSERT_ATTRIBUTE_VALUE_SQL),
+            ("UPDATE_ATTRIBUTE_VALUE_SQL", UPDATE_ATTRIBUTE_VALUE_SQL),
+            ("LOCK_ATTRIBUTE_VALUE_SQL", LOCK_ATTRIBUTE_VALUE_SQL),
+            (
+                "SOFT_DELETE_ATTRIBUTE_VALUE_SQL",
+                SOFT_DELETE_ATTRIBUTE_VALUE_SQL,
+            ),
+            (
+                "PROBE_ATTRIBUTE_VALUE_VERSION_SQL",
+                PROBE_ATTRIBUTE_VALUE_VERSION_SQL,
+            ),
+            ("VALUE_ON_LIVE_SKU_AXIS_SQL", VALUE_ON_LIVE_SKU_AXIS_SQL),
+            ("SPU_EXISTS_SQL", SPU_EXISTS_SQL),
+            ("CATEGORY_BINDING_ROLE_SQL", CATEGORY_BINDING_ROLE_SQL),
+            (
+                "DICTIONARY_VALUE_ON_ATTRIBUTE_SQL",
+                DICTIONARY_VALUE_ON_ATTRIBUTE_SQL,
+            ),
+            (
+                "SOFT_DELETE_SPU_ATTRIBUTES_SQL",
+                SOFT_DELETE_SPU_ATTRIBUTES_SQL,
+            ),
+            ("GUARD_SPU_VERSION_SQL", GUARD_SPU_VERSION_SQL),
+            ("RETRIEVE_PRICE_LIST_SQL", RETRIEVE_PRICE_LIST_SQL),
+            ("UPDATE_PRICE_LIST_SQL", UPDATE_PRICE_LIST_SQL),
+            ("LOCK_PRICE_LIST_SQL", LOCK_PRICE_LIST_SQL),
+            ("PRICE_LIST_CURRENCY_SQL", PRICE_LIST_CURRENCY_SQL),
+            ("SKU_EXISTS_SQL", SKU_EXISTS_SQL),
+            ("UPDATE_PRICE_LIST_ITEM_SQL", UPDATE_PRICE_LIST_ITEM_SQL),
+            ("LOCK_PRICE_LIST_ITEM_SQL", LOCK_PRICE_LIST_ITEM_SQL),
+            (
+                "SOFT_DELETE_PRICE_LIST_ITEM_SQL",
+                SOFT_DELETE_PRICE_LIST_ITEM_SQL,
+            ),
+            (
+                "PROBE_PRICE_LIST_ITEM_VERSION_SQL",
+                PROBE_PRICE_LIST_ITEM_VERSION_SQL,
+            ),
+            ("RETRIEVE_BRAND_SQL", RETRIEVE_BRAND_SQL),
+            ("UPDATE_BRAND_SQL", UPDATE_BRAND_SQL),
+            ("LOCK_BRAND_SQL", LOCK_BRAND_SQL),
+            ("SOFT_DELETE_BRAND_SQL", SOFT_DELETE_BRAND_SQL),
+            ("PROBE_BRAND_VERSION_SQL", PROBE_BRAND_VERSION_SQL),
+            (
+                "UPDATE_CATEGORY_ATTRIBUTE_SQL",
+                UPDATE_CATEGORY_ATTRIBUTE_SQL,
+            ),
+            (
+                "SOFT_DELETE_CATEGORY_ATTRIBUTE_SQL",
+                SOFT_DELETE_CATEGORY_ATTRIBUTE_SQL,
+            ),
+            (
+                "PROBE_CATEGORY_ATTRIBUTE_VERSION_SQL",
+                PROBE_CATEGORY_ATTRIBUTE_VERSION_SQL,
+            ),
+            ("RETRIEVE_SPU_SQL", RETRIEVE_SPU_SQL),
+            ("UPDATE_SPU_SQL", UPDATE_SPU_SQL),
+            ("SOFT_DELETE_SPU_SQL", SOFT_DELETE_SPU_SQL),
+            ("SOFT_DELETE_SPU_SKUS_SQL", SOFT_DELETE_SPU_SKUS_SQL),
+            ("COUNT_LIVE_SPU_SKUS_SQL", COUNT_LIVE_SPU_SKUS_SQL),
+            ("PUBLISH_SPU_SQL", PUBLISH_SPU_SQL),
+            ("ARCHIVE_SPU_SQL", ARCHIVE_SPU_SQL),
+            ("RETRIEVE_SKU_SQL", RETRIEVE_SKU_SQL),
+            ("LOCK_SKU_SQL", LOCK_SKU_SQL),
+            ("UPDATE_SKU_SQL", UPDATE_SKU_SQL),
+            ("SOFT_DELETE_SKU_SQL", SOFT_DELETE_SKU_SQL),
+            ("RESOLVE_AXIS_VALUES_SQL", RESOLVE_AXIS_VALUES_SQL),
+            ("SPU_CATEGORY_SQL", SPU_CATEGORY_SQL),
+            (
+                "CATEGORY_ACTIVE_SALES_AXES_SQL",
+                CATEGORY_ACTIVE_SALES_AXES_SQL,
+            ),
+            ("SOFT_DELETE_SKU_AXES_SQL", SOFT_DELETE_SKU_AXES_SQL),
+            (
+                "UPDATE_SKU_VARIANT_SIGNATURE_SQL",
+                UPDATE_SKU_VARIANT_SIGNATURE_SQL,
+            ),
+            ("VARIANT_TAKEN_SQL", VARIANT_TAKEN_SQL),
+            ("LIST_SKU_AXES_SQL", LIST_SKU_AXES_SQL),
+            ("OWNER_SPU_EXISTS_SQL", OWNER_SPU_EXISTS_SQL),
+            ("OWNER_SKU_EXISTS_SQL", OWNER_SKU_EXISTS_SQL),
+            ("OWNER_BRAND_EXISTS_SQL", OWNER_BRAND_EXISTS_SQL),
+            ("OWNER_CATEGORY_EXISTS_SQL", OWNER_CATEGORY_EXISTS_SQL),
+            (
+                "OWNER_ATTRIBUTE_VALUE_EXISTS_SQL",
+                OWNER_ATTRIBUTE_VALUE_EXISTS_SQL,
+            ),
+            ("ATTRIBUTE_EXISTS_SQL", ATTRIBUTE_EXISTS_SQL),
+            ("LOCK_MEDIA_SQL", LOCK_MEDIA_SQL),
+            ("UPDATE_MEDIA_SQL", UPDATE_MEDIA_SQL),
+            ("SOFT_DELETE_MEDIA_SQL", SOFT_DELETE_MEDIA_SQL),
+            ("PROBE_MEDIA_VERSION_SQL", PROBE_MEDIA_VERSION_SQL),
+            ("PROBE_SPU_VERSION_SQL", PROBE_SPU_VERSION_SQL),
+            ("LOCK_SPU_SQL", LOCK_SPU_SQL),
+            ("PROBE_SKU_VERSION_SQL", PROBE_SKU_VERSION_SQL),
+            ("LIST_SPU_ATTRIBUTES_SQL", LIST_SPU_ATTRIBUTES_SQL),
+            (
+                "LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL",
+                LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL,
+            ),
+        ];
+        for (name, sql) in statements {
+            assert!(
+                sql.contains("organization_id = $")
+                    || sql.contains("organization_id = commerce_product_")
+                    || sql.contains("organization_id = sa.organization_id")
+                    || sql.contains("organization_id = pa.organization_id")
+                    || sql.contains("ON CONFLICT (tenant_id, organization_id,"),
+                "{name} must bind organization scope, got: {sql}"
+            );
+        }
+    }
+
+    #[test]
+    fn owner_joins_and_translation_reads_carry_organization_scope() {
+        for sql in [
+            LIST_SPU_ATTRIBUTES_SQL,
+            LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL,
+            LIST_SPU_ATTRIBUTES_FOR_SPUS_SQL,
+            RESOLVE_AXIS_VALUES_SQL,
+            LIST_SKU_AXES_SQL,
+            VALUE_ON_LIVE_SKU_AXIS_SQL,
+            LIST_SPUS_DEFAULT_SQL,
+            LIST_SPUS_PRICE_ASC_SQL,
+            LIST_SPUS_PRICE_DESC_SQL,
+            LIST_SKUS_SQL,
+            COUNT_SKUS_SQL,
+        ] {
+            assert!(
+                sql.contains("organization_id = "),
+                "join/subquery SQL must preserve organization ownership: {sql}"
+            );
+        }
+        for sql in [
+            crate::postgres_translations::UPSERT_CATEGORY_TRANSLATION_SQL,
+            crate::postgres_translations::UPSERT_ATTRIBUTE_TRANSLATION_SQL,
+            crate::postgres_translations::UPSERT_ATTRIBUTE_VALUE_TRANSLATION_SQL,
+            crate::postgres_translations::UPSERT_SPU_TRANSLATION_SQL,
+            crate::postgres_translations::UPSERT_SKU_TRANSLATION_SQL,
+            crate::postgres_translations::UPSERT_BRAND_TRANSLATION_SQL,
+        ] {
+            assert!(
+                sql.contains("ON CONFLICT (tenant_id, organization_id, "),
+                "translation upsert must key on the owner-inclusive unique index: {sql}"
+            );
+        }
+        for sql in [
+            crate::postgres_translations::LOAD_CATEGORY_OVERRIDES_SQL,
+            crate::postgres_translations::LOAD_ATTRIBUTE_OVERRIDES_SQL,
+            crate::postgres_translations::LOAD_ATTRIBUTE_VALUE_OVERRIDES_SQL,
+            crate::postgres_translations::LOAD_SPU_OVERRIDES_SQL,
+            crate::postgres_translations::LOAD_SKU_OVERRIDES_SQL,
+            crate::postgres_translations::LOAD_BRAND_OVERRIDES_SQL,
+        ] {
+            assert!(
+                sql.contains("organization_id = $2"),
+                "translation read must filter organization scope: {sql}"
+            );
         }
     }
 }

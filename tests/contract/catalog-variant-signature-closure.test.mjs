@@ -221,12 +221,13 @@ test('the seed declares the dictionary, the SKUs, and their axes', () => {
   assert.ok(skuAxes.length >= 8, `expected the seeded SKU axes, saw ${skuAxes.length}`);
 });
 
-// Sorting by `attribute_no` alone only yields one answer if `attribute_no` is unique per tenant.
+// Sorting by `attribute_no` alone only yields one answer if `attribute_no` is unique per tenant
+// organization partition.
 // `build_variant_signature` breaks ties on `attribute_id`, but that tie-break is unreachable while
 // this index holds — so the index, not the tie-break, is what makes the order total. Asserting the
 // index means a future narrowing of it is reported here rather than silently moving the signature's
 // determinism onto the Rust fallback.
-test('the ordering key is unique per tenant, so the axis order is total', () => {
+test('the ordering key is unique per tenant and organization, so the axis order is total', () => {
   const ddl = readFileSync(path.join(root, DDL), 'utf8').replace(/\r\n/g, '\n');
   const index =
     /CREATE UNIQUE INDEX IF NOT EXISTS uk_commerce_product_attribute_tenant_no\s*\n\s*ON commerce_product_attribute \(([^)]*)\)\s*\n\s*WHERE deleted_at IS NULL;/.exec(
@@ -238,8 +239,8 @@ test('the ordering key is unique per tenant, so the axis order is total', () => 
   );
   assert.deepEqual(
     index[1].split(',').map((column) => column.trim()),
-    ['tenant_id', 'attribute_no'],
-    'the ordering key must stay unique per tenant among live rows',
+    ['tenant_id', 'organization_id', 'attribute_no'],
+    'the ordering key must stay unique per tenant and organization among live rows',
   );
 });
 
