@@ -11,6 +11,7 @@ COPY --from=builder /src/target/release/sdkwork-api-merchandise-standalone-gatew
 # the image: `bootstrap_merchandise_database` loads it through
 # `SDKWORK_MERCHANDISE_APP_ROOT` at boot to run init -> migrate -> seed.
 COPY --from=builder /src/database /app/database
+COPY --from=builder /src/etc/oem /app/etc/oem
 ENV SDKWORK_MERCHANDISE_APP_ROOT=/app
 ENV SDKWORK_MERCHANDISE_APPLICATION_PUBLIC_INGRESS_BIND=0.0.0.0:18090
 EXPOSE 18090
