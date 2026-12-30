@@ -79,7 +79,7 @@ copy `config/host/postgres.env.example` to `config/host/postgres.env`
 This module is in **initialization state** for greenfield deployments:
 
 1. **Baseline** — `database/ddl/baseline/{engine}/0001_merchandise_baseline.sql` contains the full DDL snapshot.
-2. **Migrations** — `database/migrations/{engine}/` is reserved for post-GA incremental schema changes only. It is intentionally empty at initialization.
+2. **Migrations** - `database/migrations/{engine}/` carries the 4 ordered brand/price-list migrations; the baseline plus ordered migrations replay to the current 19-table contract.
 3. **Drift** — run `pnpm db:drift:check` before release.
 
 ## Commands
