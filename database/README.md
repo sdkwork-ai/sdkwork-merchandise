@@ -15,7 +15,7 @@ order:
    brands + translations, price lists + ladder items, media, per-entity
    translation tables, currency registry) with CHECK constraints, foreign keys,
    partial unique indexes, and the sellable-projection indexes.
-2. **Migrations** — `database/migrations/postgres/0002_*.up.sql` upgrades
+2. **Migrations** - `database/migrations/{engine}/` carries 4 ordered incremental migration(s); the committed baseline plus these migrations replay to the current contract.
    deployments bootstrapped from the pre-brand baseline. Fresh deployments
    already get everything from the baseline, so the migration is a no-op there.
 3. **Seeds** — `database/seeds/` populates the full demo-ready sellable graph
