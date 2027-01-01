@@ -10,7 +10,7 @@
     "appType": "APP_REACT",
     "versionSource": "package.json",
     "identifiers": {
-      "desktopAppId": "com.sdkwork.merchandise.pc.desktop",
+      "desktopAppId": "com.sdkwork.merchandise",
       "containerImage": "registry.sdkwork.com/apps/sdkwork-merchandise-pc"
     },
     "officialWebsiteUrl": "https://sdkwork.com/apps/sdkwork-merchandise"
